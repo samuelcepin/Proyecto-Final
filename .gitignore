@@ -17,3 +17,7 @@ Thumbs.db
 
 # Archivos privados
 .env
+
+# Archivos generados por Python
+__pycache__/
+*.pyc

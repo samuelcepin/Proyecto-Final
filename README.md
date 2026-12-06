@@ -35,3 +35,16 @@ Sistema desarrollado en lenguaje C que permitirá registrar, organizar y analiza
 ## Estado actual
 
 Proyecto aprobado por el profesor y en etapa inicial de desarrollo. Se ha configurado el repositorio para registrar progresivamente los avances del programa.
+
+## Pruebas automatizadas
+
+El proyecto utiliza Python exclusivamente para automatizar
+la compilacion y las pruebas del programa en lenguaje C.
+
+Para ejecutar las pruebas:
+
+    python pruebas/ejecutar_pruebas.py
+
+Las pruebas comprueban el menu principal, las entradas
+validas e invalidas, la salida del programa y las
+estructuras de datos.
