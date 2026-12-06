@@ -2,8 +2,9 @@
 #include <string.h>
 #include "movimientos.h"
 #include "validaciones.h"
+#include "database.h"
 
-// Leer una linea y controlar su longitud
+// Leer una linea de texto
 static int leerLinea(char *texto, int capacidad)
 {
     int caracter;
@@ -35,7 +36,8 @@ static int leerLinea(char *texto, int capacidad)
 }
 
 // Funcion comun para registrar ingresos y gastos
-static int registrarMovimiento(Movimiento movimientos[],
+static int registrarMovimiento(sqlite3 *db,
+                               Movimiento movimientos[],
                                size_t *cantidad,
                                size_t capacidad,
                                TipoMovimiento tipo)
@@ -59,7 +61,7 @@ static int registrarMovimiento(Movimiento movimientos[],
 
     printf("==========================================\n");
 
-    // Solicitar la fecha
+    // Solicitar y validar la fecha
     while (1)
     {
         printf("Fecha (DD/MM/AAAA): ");
@@ -76,7 +78,7 @@ static int registrarMovimiento(Movimiento movimientos[],
         printf("Fecha invalida. Intente nuevamente.\n");
     }
 
-    // Solicitar la descripcion
+    // Solicitar y validar la descripcion
     while (1)
     {
         printf("Descripcion: ");
@@ -96,7 +98,7 @@ static int registrarMovimiento(Movimiento movimientos[],
         printf("Descripcion invalida. Intente nuevamente.\n");
     }
 
-    // Solicitar categoria solamente para los gastos
+    // Solicitar la categoria solamente para gastos
     if (tipo == GASTO)
     {
         while (1)
@@ -123,7 +125,7 @@ static int registrarMovimiento(Movimiento movimientos[],
         strcpy(movimiento.categoria, "Ingresos");
     }
 
-    // Solicitar el monto
+    // Solicitar y validar el monto
     while (1)
     {
         printf("Monto en RD$: ");
@@ -140,14 +142,20 @@ static int registrarMovimiento(Movimiento movimientos[],
         printf("Monto invalido. Intente nuevamente.\n");
     }
 
-    // Guardar solamente cuando todos los datos son validos
-    movimiento.id = (long long)(*cantidad) + 1;
+    // Primero guardar en SQLite
+    // Si falla, no modificar el arreglo
+    if (!guardarMovimiento(db, &movimiento))
+    {
+        printf("\nNo se pudo guardar el movimiento.\n");
+        return 1;
+    }
 
+    // Mantener una copia en memoria para los reportes
     movimientos[*cantidad] = movimiento;
 
     (*cantidad)++;
 
-    // Mostrar la confirmacion
+    // Mostrar confirmacion
     printf("\n%s registrado correctamente.\n",
            tipo == INGRESO ? "Ingreso" : "Gasto");
 
@@ -173,22 +181,26 @@ static int registrarMovimiento(Movimiento movimientos[],
 }
 
 // Registrar un ingreso
-int registrarIngreso(Movimiento movimientos[],
-                    size_t *cantidad,
-                    size_t capacidad)
+int registrarIngreso(sqlite3 *db,
+                     Movimiento movimientos[],
+                     size_t *cantidad,
+                     size_t capacidad)
 {
-    return registrarMovimiento(movimientos,
+    return registrarMovimiento(db,
+                               movimientos,
                                cantidad,
                                capacidad,
                                INGRESO);
 }
 
 // Registrar un gasto
-int registrarGasto(Movimiento movimientos[],
-                  size_t *cantidad,
-                  size_t capacidad)
+int registrarGasto(sqlite3 *db,
+                   Movimiento movimientos[],
+                   size_t *cantidad,
+                   size_t capacidad)
 {
-    return registrarMovimiento(movimientos,
+    return registrarMovimiento(db,
+                               movimientos,
                                cantidad,
                                capacidad,
                                GASTO);

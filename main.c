@@ -15,10 +15,8 @@
 #include "movimientos.h"
 #include "database.h"
 
-// Prototipo de funciones
 void mostrarMenu(void);
 
-// Programa principal
 int main(void)
 {
     int opcion = -1;
@@ -27,18 +25,16 @@ int main(void)
     char extra;
 
     Movimiento movimientos[MAX_MOVIMIENTOS];
+
     size_t cantidad = 0;
 
-    // Puntero a la base de datos
     sqlite3 *db = NULL;
 
     // Abrir la base de datos
     if (!abrirBaseDatos("finanzas.db", &db))
-    {
         return 1;
-    }
 
-    // Crear las tablas
+    // Inicializar las tablas
     if (!inicializarBaseDatos(db))
     {
         cerrarBaseDatos(db);
@@ -47,6 +43,18 @@ int main(void)
 
     printf("\nBase de datos inicializada correctamente.\n");
 
+    // Recuperar los movimientos antes de mostrar el menu
+    if (!cargarMovimientos(db,
+                           movimientos,
+                           &cantidad,
+                           MAX_MOVIMIENTOS))
+    {
+        cerrarBaseDatos(db);
+        return 1;
+    }
+
+    printf("Movimientos recuperados: %zu\n", cantidad);
+
     do
     {
         mostrarMenu();
@@ -54,9 +62,7 @@ int main(void)
         printf("Seleccione una opcion: ");
 
         if (fgets(entrada, sizeof(entrada), stdin) == NULL)
-        {
             break;
-        }
 
         // Descartar entradas demasiado largas
         if (strchr(entrada, '\n') == NULL)
@@ -67,6 +73,7 @@ int main(void)
             }
 
             printf("\nEntrada invalida.\n");
+
             opcion = -1;
             continue;
         }
@@ -75,6 +82,7 @@ int main(void)
         if (sscanf(entrada, " %1d %c", &opcion, &extra) != 1)
         {
             printf("\nEntrada invalida.\n");
+
             opcion = -1;
             continue;
         }
@@ -83,7 +91,8 @@ int main(void)
         {
             case 1:
 
-                if (!registrarIngreso(movimientos,
+                if (!registrarIngreso(db,
+                                      movimientos,
                                       &cantidad,
                                       MAX_MOVIMIENTOS))
                 {
@@ -95,7 +104,8 @@ int main(void)
 
             case 2:
 
-                if (!registrarGasto(movimientos,
+                if (!registrarGasto(db,
+                                    movimientos,
                                     &cantidad,
                                     MAX_MOVIMIENTOS))
                 {
@@ -137,7 +147,7 @@ int main(void)
     return 0;
 }
 
-// Funcion para mostrar el menu principal
+// Mostrar el menu principal
 void mostrarMenu(void)
 {
     printf("\n==========================================\n");

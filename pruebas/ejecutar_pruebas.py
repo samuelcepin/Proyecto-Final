@@ -1,12 +1,11 @@
 
-
 import subprocess
 import unittest
 import sqlite3
 import tempfile
-
 from pathlib import Path
 from contextlib import closing
+
 
 # Rutas del proyecto
 RAIZ = Path(__file__).resolve().parent.parent
@@ -16,11 +15,10 @@ SQLITE = RAIZ / "sqlite"
 PROGRAMA = BUILD / "finanzas.exe"
 PRUEBA_MODELO = BUILD / "prueba_modelo.exe"
 PRUEBA_VALIDACIONES = BUILD / "prueba_validaciones.exe"
-
 SQLITE_OBJ = BUILD / "sqlite3.o"
 
+
 def compilar_sqlite():
-    """Compila la biblioteca externa de SQLite."""
 
     fuente = SQLITE / "sqlite3.c"
     encabezado = SQLITE / "sqlite3.h"
@@ -30,8 +28,8 @@ def compilar_sqlite():
             "Faltan sqlite/sqlite3.c y sqlite/sqlite3.h"
         )
 
-    # Evitar recompilar SQLite si no ha cambiado
     if SQLITE_OBJ.exists():
+
         ultima_modificacion = max(
             fuente.stat().st_mtime,
             encabezado.stat().st_mtime
@@ -56,8 +54,8 @@ def compilar_sqlite():
         timeout=180
     )
 
+
 def compilar(archivo, ejecutable, *archivos_adicionales):
-    """Compila uno o varios archivos C mediante GCC."""
 
     subprocess.run(
         [
@@ -77,9 +75,10 @@ def compilar(archivo, ejecutable, *archivos_adicionales):
         timeout=60
     )
 
-def ejecutar(entradas, directorio=None):
-    """Ejecuta el programa en un entorno de prueba."""
 
+def ejecutar(entradas, directorio=None):
+
+    # No utilizar la base de datos personal en las pruebas
     if directorio is None:
 
         with tempfile.TemporaryDirectory() as temporal:
@@ -97,6 +96,19 @@ def ejecutar(entradas, directorio=None):
 
     return resultado.stdout
 
+
+def leerMovimientos(directorio):
+
+    ruta = Path(directorio) / "finanzas.db"
+
+    with closing(sqlite3.connect(ruta)) as conexion:
+
+        return conexion.execute(
+            "SELECT id, tipo, fecha, descripcion, categoria, monto_centavos "
+            "FROM movimientos ORDER BY id"
+        ).fetchall()
+
+
 class PruebasFinancieras(unittest.TestCase):
 
     @classmethod
@@ -104,7 +116,7 @@ class PruebasFinancieras(unittest.TestCase):
 
         BUILD.mkdir(exist_ok=True)
 
-        # Compilar SQLite
+        # Compilar la biblioteca SQLite
         compilar_sqlite()
 
         # Compilar el programa principal
@@ -130,15 +142,15 @@ class PruebasFinancieras(unittest.TestCase):
             RAIZ / "validaciones.c"
         )
 
+    # ==========================================
     # PRUEBAS DEL MENU PRINCIPAL
+    # ==========================================
 
     def test_menu_principal(self):
 
-        salida = ejecutar("0\n")
-
         self.assertIn(
             "SISTEMA DE GESTION FINANCIERA PERSONAL",
-            salida
+            ejecutar("0\n")
         )
 
     def test_opciones_validas(self):
@@ -154,8 +166,10 @@ class PruebasFinancieras(unittest.TestCase):
 
             with self.subTest(opcion=opcion):
 
-                salida = ejecutar(opcion + "\n0\n")
-                self.assertIn(mensaje, salida)
+                self.assertIn(
+                    mensaje,
+                    ejecutar(opcion + "\n0\n")
+                )
 
     def test_opciones_invalidas(self):
 
@@ -163,8 +177,10 @@ class PruebasFinancieras(unittest.TestCase):
 
             with self.subTest(opcion=opcion):
 
-                salida = ejecutar(opcion + "\n0\n")
-                self.assertIn("Opcion invalida", salida)
+                self.assertIn(
+                    "Opcion invalida",
+                    ejecutar(opcion + "\n0\n")
+                )
 
     def test_entradas_invalidas(self):
 
@@ -192,23 +208,21 @@ class PruebasFinancieras(unittest.TestCase):
 
     def test_salida_del_programa(self):
 
-        salida = ejecutar("0\n")
-
         self.assertIn(
             "Gracias por utilizar el sistema.",
-            salida
+            ejecutar("0\n")
         )
 
     def test_fin_de_entrada(self):
 
-        salida = ejecutar("")
-
         self.assertIn(
             "SISTEMA DE GESTION FINANCIERA PERSONAL",
-            salida
+            ejecutar("")
         )
 
+    # ==========================================
     # PRUEBAS DE ESTRUCTURAS Y VALIDACIONES
+    # ==========================================
 
     def test_estructuras_de_datos(self):
 
@@ -242,11 +256,13 @@ class PruebasFinancieras(unittest.TestCase):
             resultado.stdout
         )
 
+    # ==========================================
     # PRUEBAS DEL REGISTRO DE INGRESOS
+    # ==========================================
 
     def test_registrar_ingreso(self):
 
-        entrada = (
+        salida = ejecutar(
             "1\n"
             "05/12/2026\n"
             "Salario\n"
@@ -254,18 +270,17 @@ class PruebasFinancieras(unittest.TestCase):
             "0\n"
         )
 
-        salida = ejecutar(entrada)
-
-        self.assertIn(
+        mensajes = [
             "Ingreso registrado correctamente.",
-            salida
-        )
+            "ID: 1\n",
+            "Fecha: 05/12/2026",
+            "Descripcion: Salario",
+            "Monto: RD$ 25000.50",
+            "Movimientos registrados: 1\n"
+        ]
 
-        self.assertIn("ID: 1\n", salida)
-        self.assertIn("Fecha: 05/12/2026", salida)
-        self.assertIn("Descripcion: Salario", salida)
-        self.assertIn("Monto: RD$ 25000.50", salida)
-        self.assertIn("Movimientos registrados: 1\n", salida)
+        for mensaje in mensajes:
+            self.assertIn(mensaje, salida)
 
     def test_ingreso_datos_invalidos(self):
 
@@ -288,11 +303,7 @@ class PruebasFinancieras(unittest.TestCase):
         salida = ejecutar(entrada)
 
         self.assertEqual(salida.count("Fecha invalida"), 2)
-
-        self.assertEqual(
-            salida.count("Descripcion invalida"), 3
-        )
-
+        self.assertEqual(salida.count("Descripcion invalida"), 3)
         self.assertEqual(salida.count("Monto invalido"), 3)
 
         self.assertEqual(
@@ -305,7 +316,7 @@ class PruebasFinancieras(unittest.TestCase):
 
     def test_varios_ingresos(self):
 
-        entrada = (
+        salida = ejecutar(
             "1\n"
             "01/12/2026\n"
             "Salario\n"
@@ -317,28 +328,29 @@ class PruebasFinancieras(unittest.TestCase):
             "0\n"
         )
 
-        salida = ejecutar(entrada)
-
         self.assertEqual(
             salida.count("Ingreso registrado correctamente."),
             2
         )
 
-        self.assertIn("ID: 1\n", salida)
-        self.assertIn("ID: 2\n", salida)
-        self.assertIn("Monto: RD$ 25000.00", salida)
-        self.assertIn("Monto: RD$ 1500.25", salida)
-        self.assertIn("Movimientos registrados: 2\n", salida)
+        mensajes = [
+            "ID: 1\n",
+            "ID: 2\n",
+            "Monto: RD$ 25000.00",
+            "Monto: RD$ 1500.25",
+            "Movimientos registrados: 2\n"
+        ]
+
+        for mensaje in mensajes:
+            self.assertIn(mensaje, salida)
 
     def test_ingreso_incompleto(self):
 
-        entrada = (
+        salida = ejecutar(
             "1\n"
             "05/12/2026\n"
             "Salario\n"
         )
-
-        salida = ejecutar(entrada)
 
         self.assertNotIn(
             "Ingreso registrado correctamente.",
@@ -350,11 +362,13 @@ class PruebasFinancieras(unittest.TestCase):
             salida
         )
 
+    # ==========================================
     # PRUEBAS DEL REGISTRO DE GASTOS
+    # ==========================================
 
     def test_registrar_gasto(self):
 
-        entrada = (
+        salida = ejecutar(
             "2\n"
             "05/12/2026\n"
             "Compra de alimentos\n"
@@ -363,19 +377,18 @@ class PruebasFinancieras(unittest.TestCase):
             "0\n"
         )
 
-        salida = ejecutar(entrada)
-
-        self.assertIn(
+        mensajes = [
             "Gasto registrado correctamente.",
-            salida
-        )
+            "ID: 1\n",
+            "Fecha: 05/12/2026",
+            "Descripcion: Compra de alimentos",
+            "Categoria: Alimentacion",
+            "Monto: RD$ 1500.50",
+            "Movimientos registrados: 1\n"
+        ]
 
-        self.assertIn("ID: 1\n", salida)
-        self.assertIn("Fecha: 05/12/2026", salida)
-        self.assertIn("Descripcion: Compra de alimentos", salida)
-        self.assertIn("Categoria: Alimentacion", salida)
-        self.assertIn("Monto: RD$ 1500.50", salida)
-        self.assertIn("Movimientos registrados: 1\n", salida)
+        for mensaje in mensajes:
+            self.assertIn(mensaje, salida)
 
     def test_gasto_datos_invalidos(self):
 
@@ -400,15 +413,8 @@ class PruebasFinancieras(unittest.TestCase):
         salida = ejecutar(entrada)
 
         self.assertEqual(salida.count("Fecha invalida"), 1)
-
-        self.assertEqual(
-            salida.count("Descripcion invalida"), 1
-        )
-
-        self.assertEqual(
-            salida.count("Categoria invalida"), 4
-        )
-
+        self.assertEqual(salida.count("Descripcion invalida"), 1)
+        self.assertEqual(salida.count("Categoria invalida"), 4)
         self.assertEqual(salida.count("Monto invalido"), 3)
 
         self.assertEqual(
@@ -422,7 +428,7 @@ class PruebasFinancieras(unittest.TestCase):
 
     def test_varios_gastos(self):
 
-        entrada = (
+        salida = ejecutar(
             "2\n"
             "05/12/2026\n"
             "Compra\n"
@@ -436,31 +442,32 @@ class PruebasFinancieras(unittest.TestCase):
             "0\n"
         )
 
-        salida = ejecutar(entrada)
-
         self.assertEqual(
             salida.count("Gasto registrado correctamente."),
             2
         )
 
-        self.assertIn("ID: 1\n", salida)
-        self.assertIn("ID: 2\n", salida)
-        self.assertIn("Categoria: Alimentacion", salida)
-        self.assertIn("Categoria: Transporte", salida)
-        self.assertIn("Monto: RD$ 500.00", salida)
-        self.assertIn("Monto: RD$ 100.00", salida)
-        self.assertIn("Movimientos registrados: 2\n", salida)
+        mensajes = [
+            "ID: 1\n",
+            "ID: 2\n",
+            "Categoria: Alimentacion",
+            "Categoria: Transporte",
+            "Monto: RD$ 500.00",
+            "Monto: RD$ 100.00",
+            "Movimientos registrados: 2\n"
+        ]
+
+        for mensaje in mensajes:
+            self.assertIn(mensaje, salida)
 
     def test_gasto_incompleto(self):
 
-        entrada = (
+        salida = ejecutar(
             "2\n"
             "05/12/2026\n"
             "Compra\n"
             "Alimentacion\n"
         )
-
-        salida = ejecutar(entrada)
 
         self.assertNotIn(
             "Gasto registrado correctamente.",
@@ -472,11 +479,9 @@ class PruebasFinancieras(unittest.TestCase):
             salida
         )
 
-    # PRUEBA DE MOVIMIENTOS COMBINADOS
-
     def test_movimientos_combinados(self):
 
-        entrada = (
+        salida = ejecutar(
             "1\n"
             "01/12/2026\n"
             "Salario\n"
@@ -493,8 +498,6 @@ class PruebasFinancieras(unittest.TestCase):
             "0\n"
         )
 
-        salida = ejecutar(entrada)
-
         self.assertEqual(
             salida.count("Ingreso registrado correctamente."),
             2
@@ -505,12 +508,19 @@ class PruebasFinancieras(unittest.TestCase):
             1
         )
 
-        self.assertIn("ID: 1\n", salida)
-        self.assertIn("ID: 2\n", salida)
-        self.assertIn("ID: 3\n", salida)
-        self.assertIn("Movimientos registrados: 3\n", salida)
+        mensajes = [
+            "ID: 1\n",
+            "ID: 2\n",
+            "ID: 3\n",
+            "Movimientos registrados: 3\n"
+        ]
 
-    # NUEVAS PRUEBAS DE SQLITE
+        for mensaje in mensajes:
+            self.assertIn(mensaje, salida)
+
+    # ==========================================
+    # PRUEBAS DE SQLITE
+    # ==========================================
 
     def test_creacion_base_datos(self):
 
@@ -542,10 +552,8 @@ class PruebasFinancieras(unittest.TestCase):
                     "PRAGMA table_info(movimientos)"
                 ).fetchall()
 
-                nombres = [columna[1] for columna in columnas]
-
                 self.assertEqual(
-                    nombres,
+                    [columna[1] for columna in columnas],
                     [
                         "id",
                         "tipo",
@@ -557,11 +565,7 @@ class PruebasFinancieras(unittest.TestCase):
                 )
 
                 self.assertEqual(columnas[0][5], 1)
-
-                self.assertEqual(
-                    columnas[-1][2],
-                    "INTEGER"
-                )
+                self.assertEqual(columnas[-1][2], "INTEGER")
 
     def test_reapertura_base_datos(self):
 
@@ -576,24 +580,16 @@ class PruebasFinancieras(unittest.TestCase):
                 salida
             )
 
-            ruta = Path(temporal) / "finanzas.db"
-
-            with closing(sqlite3.connect(ruta)) as conexion:
-
-                resultado = conexion.execute(
-                    "SELECT COUNT(*) FROM movimientos"
-                ).fetchone()
-
-                self.assertEqual(resultado[0], 0)
+            self.assertEqual(
+                leerMovimientos(temporal),
+                []
+            )
 
     def test_error_apertura_base_datos(self):
 
         with tempfile.TemporaryDirectory() as temporal:
 
-            # Crear una carpeta con el nombre de la base
-            # para provocar un error de apertura.
-            ruta = Path(temporal) / "finanzas.db"
-            ruta.mkdir()
+            (Path(temporal) / "finanzas.db").mkdir()
 
             resultado = subprocess.run(
                 [str(PROGRAMA)],
@@ -615,6 +611,280 @@ class PruebasFinancieras(unittest.TestCase):
                 "SISTEMA DE GESTION FINANCIERA PERSONAL",
                 resultado.stdout
             )
+
+    # ==========================================
+    # PRUEBAS DE ALMACENAMIENTO PERMANENTE
+    # ==========================================
+
+    def test_guardar_ingreso_sqlite(self):
+
+        with tempfile.TemporaryDirectory() as temporal:
+
+            ejecutar(
+                "1\n"
+                "05/12/2026\n"
+                "Salario\n"
+                "25000.50\n"
+                "0\n",
+                temporal
+            )
+
+            self.assertEqual(
+                leerMovimientos(temporal),
+                [
+                    (
+                        1,
+                        1,
+                        "2026-12-05",
+                        "Salario",
+                        "Ingresos",
+                        2500050
+                    )
+                ]
+            )
+
+    def test_guardar_gasto_sqlite(self):
+
+        with tempfile.TemporaryDirectory() as temporal:
+
+            ejecutar(
+                "2\n"
+                "05/12/2026\n"
+                "Compra\n"
+                "Alimentacion\n"
+                "1500.50\n"
+                "0\n",
+                temporal
+            )
+
+            self.assertEqual(
+                leerMovimientos(temporal),
+                [
+                    (
+                        1,
+                        2,
+                        "2026-12-05",
+                        "Compra",
+                        "Alimentacion",
+                        150050
+                    )
+                ]
+            )
+
+    def test_persistencia_y_recuperacion(self):
+
+        with tempfile.TemporaryDirectory() as temporal:
+
+            ejecutar(
+                "1\n"
+                "01/12/2026\n"
+                "Salario\n"
+                "25000\n"
+                "2\n"
+                "05/12/2026\n"
+                "Compra\n"
+                "Alimentacion\n"
+                "500\n"
+                "0\n",
+                temporal
+            )
+
+            antes = leerMovimientos(temporal)
+
+            salida = ejecutar("0\n", temporal)
+
+            self.assertIn(
+                "Movimientos recuperados: 2\n",
+                salida
+            )
+
+            self.assertEqual(
+                leerMovimientos(temporal),
+                antes
+            )
+
+            self.assertEqual(len(antes), 2)
+
+    def test_id_entre_sesiones(self):
+
+        with tempfile.TemporaryDirectory() as temporal:
+
+            ejecutar(
+                "1\n"
+                "01/12/2026\n"
+                "Salario\n"
+                "25000\n"
+                "0\n",
+                temporal
+            )
+
+            salida = ejecutar(
+                "2\n"
+                "05/12/2026\n"
+                "Compra\n"
+                "Alimentacion\n"
+                "500\n"
+                "0\n",
+                temporal
+            )
+
+            self.assertIn("Movimientos recuperados: 1\n", salida)
+            self.assertIn("ID: 2\n", salida)
+            self.assertIn("Movimientos registrados: 2\n", salida)
+
+            self.assertEqual(
+                [fila[0] for fila in leerMovimientos(temporal)],
+                [1, 2]
+            )
+
+    def test_no_guardar_registro_incompleto(self):
+
+        with tempfile.TemporaryDirectory() as temporal:
+
+            ejecutar(
+                "1\n"
+                "05/12/2026\n"
+                "Salario\n",
+                temporal
+            )
+
+            ejecutar(
+                "2\n"
+                "05/12/2026\n"
+                "Compra\n"
+                "Alimentacion\n",
+                temporal
+            )
+
+            self.assertEqual(
+                leerMovimientos(temporal),
+                []
+            )
+
+    def test_texto_con_comillas(self):
+
+        with tempfile.TemporaryDirectory() as temporal:
+
+            descripcion = "Pago de O'Brien; SELECT 1;"
+
+            ejecutar(
+                "1\n05/12/2026\n"
+                + descripcion
+                + "\n50\n0\n",
+                temporal
+            )
+
+            self.assertEqual(
+                leerMovimientos(temporal)[0][3],
+                descripcion
+            )
+
+            self.assertIn(
+                "Movimientos recuperados: 1\n",
+                ejecutar("0\n", temporal)
+            )
+
+    def test_error_guardado_no_modifica_contador(self):
+
+        with tempfile.TemporaryDirectory() as temporal:
+
+            ejecutar("0\n", temporal)
+
+            ruta = Path(temporal) / "finanzas.db"
+
+            with closing(sqlite3.connect(ruta)) as conexion:
+
+                # Provocar un fallo controlado en INSERT
+                conexion.execute(
+                    "CREATE TRIGGER rechazar_gasto "
+                    "BEFORE INSERT ON movimientos "
+                    "WHEN NEW.tipo = 2 BEGIN "
+                    "SELECT RAISE(ABORT, 'Fallo de prueba'); END;"
+                )
+
+                conexion.commit()
+
+            salida = ejecutar(
+                "2\n"
+                "05/12/2026\n"
+                "Compra\n"
+                "Alimentacion\n"
+                "500\n"
+                "1\n"
+                "05/12/2026\n"
+                "Salario\n"
+                "1000\n"
+                "0\n",
+                temporal
+            )
+
+            self.assertIn(
+                "No se pudo guardar el movimiento.",
+                salida
+            )
+
+            self.assertNotIn(
+                "Gasto registrado correctamente.",
+                salida
+            )
+
+            self.assertIn(
+                "Movimientos registrados: 1\n",
+                salida
+            )
+
+            self.assertEqual(
+                leerMovimientos(temporal),
+                [
+                    (
+                        1,
+                        1,
+                        "2026-12-05",
+                        "Salario",
+                        "Ingresos",
+                        100000
+                    )
+                ]
+            )
+
+    def test_capacidad_de_movimientos(self):
+
+        with tempfile.TemporaryDirectory() as temporal:
+
+            ejecutar("0\n", temporal)
+
+            ruta = Path(temporal) / "finanzas.db"
+
+            with closing(sqlite3.connect(ruta)) as conexion:
+
+                conexion.executemany(
+                    "INSERT INTO movimientos "
+                    "(tipo, fecha, descripcion, categoria, monto_centavos) "
+                    "VALUES (?, ?, ?, ?, ?)",
+                    [
+                        (1, "2026-12-05", "Prueba", "Ingresos", 100)
+                    ] * 1000
+                )
+
+                conexion.commit()
+
+            salida = ejecutar("1\n0\n", temporal)
+
+            self.assertIn(
+                "Movimientos recuperados: 1000\n",
+                salida
+            )
+
+            self.assertIn(
+                "Capacidad de movimientos alcanzada.",
+                salida
+            )
+
+            self.assertEqual(
+                len(leerMovimientos(temporal)),
+                1000
+            )
+
 
 if __name__ == "__main__":
 
