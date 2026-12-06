@@ -173,7 +173,7 @@ class PruebasFinancieras(unittest.TestCase):
 
     def test_opciones_invalidas(self):
 
-        for opcion in ["7", "8", "9"]:
+        for opcion in ["8", "9"]:
 
             with self.subTest(opcion=opcion):
 

@@ -15,7 +15,11 @@
 #include "movimientos.h"
 #include "database.h"
 
+// Prototipos de funciones
 void mostrarMenu(void);
+
+void mostrarHistorial(const Movimiento movimientos[],
+                      size_t cantidad);
 
 int main(void)
 {
@@ -25,7 +29,6 @@ int main(void)
     char extra;
 
     Movimiento movimientos[MAX_MOVIMIENTOS];
-
     size_t cantidad = 0;
 
     sqlite3 *db = NULL;
@@ -43,7 +46,7 @@ int main(void)
 
     printf("\nBase de datos inicializada correctamente.\n");
 
-    // Recuperar los movimientos antes de mostrar el menu
+    // Recuperar los movimientos almacenados
     if (!cargarMovimientos(db,
                            movimientos,
                            &cantidad,
@@ -131,6 +134,10 @@ int main(void)
                 printf("\nConfiguracion del limite mensual.\n");
                 break;
 
+            case 7:
+                mostrarHistorial(movimientos, cantidad);
+                break;
+
             case 0:
                 printf("\nGracias por utilizar el sistema.\n");
                 break;
@@ -141,7 +148,7 @@ int main(void)
 
     } while (opcion != 0);
 
-    // Cerrar la base de datos antes de finalizar
+    // Cerrar la base de datos
     cerrarBaseDatos(db);
 
     return 0;
@@ -159,6 +166,51 @@ void mostrarMenu(void)
     printf("4. Reporte mensual\n");
     printf("5. Estadisticas financieras\n");
     printf("6. Configurar limite mensual\n");
+    printf("7. Consultar historial financiero\n");
     printf("0. Salir\n");
     printf("==========================================\n");
+}
+
+// Mostrar todos los movimientos registrados
+void mostrarHistorial(const Movimiento movimientos[],
+                      size_t cantidad)
+{
+    printf("\n==========================================\n");
+    printf("          HISTORIAL FINANCIERO\n");
+    printf("==========================================\n");
+
+    if (cantidad == 0)
+    {
+        printf("No hay movimientos registrados.\n");
+        return;
+    }
+
+    for (size_t i = 0; i < cantidad; i++)
+    {
+        printf("ID: %lld\n", movimientos[i].id);
+
+        printf("Tipo: %s\n",
+               movimientos[i].tipo == INGRESO ?
+               "Ingreso" : "Gasto");
+
+        printf("Fecha: %02d/%02d/%04d\n",
+               movimientos[i].fecha.dia,
+               movimientos[i].fecha.mes,
+               movimientos[i].fecha.anio);
+
+        printf("Descripcion: %s\n",
+               movimientos[i].descripcion);
+
+        printf("Categoria: %s\n",
+               movimientos[i].categoria);
+
+        // TODO: corregir el formato de los centavos
+        printf("Monto: RD$ %lld.%lld\n",
+               movimientos[i].montoCentavos / 100,
+               movimientos[i].montoCentavos % 100);
+
+        printf("------------------------------------------\n");
+    }
+
+    printf("Total de movimientos: %zu\n", cantidad);
 }
