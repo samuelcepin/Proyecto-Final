@@ -8,9 +8,11 @@
 /*  Link Practica: https://github.com/samuelcepin/Proyecto-Final                     */
 /*************************************************************************************/
 
+
 #include <stdio.h>
 #include <string.h>
 #include "modelo.h"
+#include "movimientos.h"
 
 // Prototipo de funciones
 void mostrarMenu(void);
@@ -22,6 +24,12 @@ int main(void)
     int caracter;
     char entrada[32];
     char extra;
+
+    // Arreglo de movimientos financieros
+    Movimiento movimientos[MAX_MOVIMIENTOS];
+
+    // Contador de movimientos registrados
+    size_t cantidad = 0;
 
     do
     {
@@ -37,7 +45,8 @@ int main(void)
         // Descartar entradas demasiado largas
         if (strchr(entrada, '\n') == NULL)
         {
-            while ((caracter = getchar()) != '\n' && caracter != EOF)
+            while ((caracter = getchar()) != '\n' &&
+                   caracter != EOF)
             {
             }
 
@@ -46,7 +55,7 @@ int main(void)
             continue;
         }
 
-        // Validar que se introduzca un solo numero
+        // Validar la opcion introducida
         if (sscanf(entrada, " %1d %c", &opcion, &extra) != 1)
         {
             printf("\nEntrada invalida.\n");
@@ -57,7 +66,15 @@ int main(void)
         switch (opcion)
         {
             case 1:
-                printf("\nRegistro de ingresos.\n");
+
+                if (!registrarIngreso(movimientos,
+                                      &cantidad,
+                                      MAX_MOVIMIENTOS))
+                {
+                    printf("\nRegistro cancelado por fin de entrada.\n");
+                    return 0;
+                }
+
                 break;
 
             case 2:

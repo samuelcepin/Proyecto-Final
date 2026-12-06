@@ -1,7 +1,7 @@
+
 import subprocess
 import unittest
 from pathlib import Path
-
 
 # Rutas del proyecto
 RAIZ = Path(__file__).resolve().parent.parent
@@ -10,7 +10,6 @@ BUILD = RAIZ / "build"
 PROGRAMA = BUILD / "finanzas.exe"
 PRUEBA_MODELO = BUILD / "prueba_modelo.exe"
 PRUEBA_VALIDACIONES = BUILD / "prueba_validaciones.exe"
-
 
 def compilar(archivo, ejecutable, *archivos_adicionales):
     """Compila uno o varios archivos C mediante GCC."""
@@ -31,7 +30,6 @@ def compilar(archivo, ejecutable, *archivos_adicionales):
         timeout=60
     )
 
-
 def ejecutar(entradas):
     """Ejecuta el programa y devuelve su salida."""
 
@@ -47,7 +45,6 @@ def ejecutar(entradas):
 
     return resultado.stdout
 
-
 class PruebasFinancieras(unittest.TestCase):
 
     @classmethod
@@ -59,7 +56,9 @@ class PruebasFinancieras(unittest.TestCase):
         # Compilar el programa principal
         compilar(
             RAIZ / "main.c",
-            PROGRAMA
+            PROGRAMA,
+            RAIZ / "movimientos.c",
+            RAIZ / "validaciones.c"
         )
 
         # Compilar la prueba de estructuras
@@ -87,7 +86,6 @@ class PruebasFinancieras(unittest.TestCase):
     def test_opciones_validas(self):
 
         opciones = {
-            "1": "Registro de ingresos.",
             "2": "Registro de gastos.",
             "3": "Reporte semanal.",
             "4": "Reporte mensual.",
@@ -188,6 +186,120 @@ class PruebasFinancieras(unittest.TestCase):
             resultado.stdout
         )
 
+    # Nuevas pruebas del registro de ingresos
+
+    def test_registrar_ingreso(self):
+
+        entrada = (
+            "1\n"
+            "05/12/2026\n"
+            "Salario\n"
+            "25000.50\n"
+            "0\n"
+        )
+
+        salida = ejecutar(entrada)
+
+        self.assertIn(
+            "Ingreso registrado correctamente.",
+            salida
+        )
+
+        self.assertIn("ID: 1\n", salida)
+        self.assertIn("Fecha: 05/12/2026", salida)
+        self.assertIn("Descripcion: Salario", salida)
+        self.assertIn("Monto: RD$ 25000.50", salida)
+        self.assertIn("Movimientos registrados: 1\n", salida)
+
+    def test_ingreso_datos_invalidos(self):
+
+        entrada = (
+            "1\n"
+            "31/02/2026\n"
+            "29/02/2026\n"
+            "05/12/2026\n"
+            "\n"
+            "   \n"
+            + "a" * 300 + "\n"
+            "Trabajo adicional\n"
+            "-100\n"
+            "0\n"
+            "12.345\n"
+            "1500,75\n"
+            "0\n"
+        )
+
+        salida = ejecutar(entrada)
+
+        self.assertEqual(
+            salida.count("Fecha invalida"),
+            2
+        )
+
+        self.assertEqual(
+            salida.count("Descripcion invalida"),
+            3
+        )
+
+        self.assertEqual(
+            salida.count("Monto invalido"),
+            3
+        )
+
+        self.assertEqual(
+            salida.count("Ingreso registrado correctamente."),
+            1
+        )
+
+        self.assertIn("Monto: RD$ 1500.75", salida)
+        self.assertIn("Movimientos registrados: 1\n", salida)
+
+    def test_varios_ingresos(self):
+
+        entrada = (
+            "1\n"
+            "01/12/2026\n"
+            "Salario\n"
+            "25000\n"
+            "1\n"
+            "05/12/2026\n"
+            "Trabajo adicional\n"
+            "1500.25\n"
+            "0\n"
+        )
+
+        salida = ejecutar(entrada)
+
+        self.assertEqual(
+            salida.count("Ingreso registrado correctamente."),
+            2
+        )
+
+        self.assertIn("ID: 1\n", salida)
+        self.assertIn("ID: 2\n", salida)
+        self.assertIn("Monto: RD$ 25000.00", salida)
+        self.assertIn("Monto: RD$ 1500.25", salida)
+        self.assertIn("Movimientos registrados: 2\n", salida)
+
+    def test_ingreso_incompleto(self):
+
+        entrada = (
+            "1\n"
+            "05/12/2026\n"
+            "Salario\n"
+        )
+
+        salida = ejecutar(entrada)
+
+        self.assertNotIn(
+            "Ingreso registrado correctamente.",
+            salida
+        )
+
+        self.assertIn(
+            "Registro cancelado por fin de entrada.",
+            salida
+        )
 
 if __name__ == "__main__":
 
