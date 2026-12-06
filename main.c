@@ -10,6 +10,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include "modelo.h"
 
 // Prototipo de funciones
 void mostrarMenu(void);
