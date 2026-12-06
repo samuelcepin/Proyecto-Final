@@ -1,13 +1,3 @@
-"""
-Proyecto: Sistema de Gestion Financiera Personal
-Modulo: Automatizacion de pruebas
-Autor: Samuel Rafael Cepin Perez
-Matricula: 2024-0566
-
-Python se utiliza exclusivamente para compilar
-y comprobar el funcionamiento del programa en C.
-"""
-
 import subprocess
 import unittest
 from pathlib import Path
@@ -19,10 +9,11 @@ BUILD = RAIZ / "build"
 
 PROGRAMA = BUILD / "finanzas.exe"
 PRUEBA_MODELO = BUILD / "prueba_modelo.exe"
+PRUEBA_VALIDACIONES = BUILD / "prueba_validaciones.exe"
 
 
-def compilar(archivo, ejecutable):
-    """Compila un archivo de lenguaje C mediante GCC."""
+def compilar(archivo, ejecutable, *archivos_adicionales):
+    """Compila uno o varios archivos C mediante GCC."""
 
     subprocess.run(
         [
@@ -31,6 +22,7 @@ def compilar(archivo, ejecutable):
             "-Wall",
             "-Wextra",
             str(archivo),
+            *[str(a) for a in archivos_adicionales],
             "-o",
             str(ejecutable)
         ],
@@ -64,17 +56,27 @@ class PruebasFinancieras(unittest.TestCase):
 
         BUILD.mkdir(exist_ok=True)
 
+        # Compilar el programa principal
         compilar(
             RAIZ / "main.c",
             PROGRAMA
         )
 
+        # Compilar la prueba de estructuras
         compilar(
             RAIZ / "pruebas" / "test_modelo.c",
             PRUEBA_MODELO
         )
 
+        # Compilar la prueba de validaciones
+        compilar(
+            RAIZ / "pruebas" / "test_validaciones.c",
+            PRUEBA_VALIDACIONES,
+            RAIZ / "validaciones.c"
+        )
+
     def test_menu_principal(self):
+
         salida = ejecutar("0\n")
 
         self.assertIn(
@@ -96,6 +98,7 @@ class PruebasFinancieras(unittest.TestCase):
         for opcion, mensaje in opciones.items():
 
             with self.subTest(opcion=opcion):
+
                 salida = ejecutar(opcion + "\n0\n")
                 self.assertIn(mensaje, salida)
 
@@ -104,6 +107,7 @@ class PruebasFinancieras(unittest.TestCase):
         for opcion in ["7", "8", "9"]:
 
             with self.subTest(opcion=opcion):
+
                 salida = ejecutar(opcion + "\n0\n")
                 self.assertIn("Opcion invalida", salida)
 
@@ -121,14 +125,21 @@ class PruebasFinancieras(unittest.TestCase):
         for entrada in entradas:
 
             with self.subTest(entrada=entrada):
+
                 salida = ejecutar(entrada + "\n0\n")
-                self.assertIn("Entrada invalida", salida)
+
+                self.assertIn(
+                    "Entrada invalida",
+                    salida
+                )
+
                 self.assertIn(
                     "Gracias por utilizar el sistema.",
                     salida
                 )
 
     def test_salida_del_programa(self):
+
         salida = ejecutar("0\n")
 
         self.assertIn(
@@ -137,6 +148,7 @@ class PruebasFinancieras(unittest.TestCase):
         )
 
     def test_fin_de_entrada(self):
+
         salida = ejecutar("")
 
         self.assertIn(
@@ -157,6 +169,22 @@ class PruebasFinancieras(unittest.TestCase):
 
         self.assertIn(
             "Prueba de estructuras completada correctamente.",
+            resultado.stdout
+        )
+
+    def test_validaciones(self):
+
+        resultado = subprocess.run(
+            [str(PRUEBA_VALIDACIONES)],
+            capture_output=True,
+            text=True,
+            cwd=RAIZ,
+            timeout=5,
+            check=True
+        )
+
+        self.assertIn(
+            "Pruebas de validaciones completadas correctamente.",
             resultado.stdout
         )
 
