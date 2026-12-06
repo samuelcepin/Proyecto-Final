@@ -2,17 +2,59 @@
 
 import subprocess
 import unittest
-from pathlib import Path
+import sqlite3
+import tempfile
 
+from pathlib import Path
+from contextlib import closing
 
 # Rutas del proyecto
 RAIZ = Path(__file__).resolve().parent.parent
 BUILD = RAIZ / "build"
+SQLITE = RAIZ / "sqlite"
 
 PROGRAMA = BUILD / "finanzas.exe"
 PRUEBA_MODELO = BUILD / "prueba_modelo.exe"
 PRUEBA_VALIDACIONES = BUILD / "prueba_validaciones.exe"
 
+SQLITE_OBJ = BUILD / "sqlite3.o"
+
+def compilar_sqlite():
+    """Compila la biblioteca externa de SQLite."""
+
+    fuente = SQLITE / "sqlite3.c"
+    encabezado = SQLITE / "sqlite3.h"
+
+    if not fuente.is_file() or not encabezado.is_file():
+        raise FileNotFoundError(
+            "Faltan sqlite/sqlite3.c y sqlite/sqlite3.h"
+        )
+
+    # Evitar recompilar SQLite si no ha cambiado
+    if SQLITE_OBJ.exists():
+        ultima_modificacion = max(
+            fuente.stat().st_mtime,
+            encabezado.stat().st_mtime
+        )
+
+        if SQLITE_OBJ.stat().st_mtime >= ultima_modificacion:
+            return
+
+    print("Compilando biblioteca SQLite...", flush=True)
+
+    subprocess.run(
+        [
+            "gcc",
+            "-DSQLITE_OMIT_LOAD_EXTENSION",
+            "-c",
+            str(fuente),
+            "-o",
+            str(SQLITE_OBJ)
+        ],
+        cwd=RAIZ,
+        check=True,
+        timeout=180
+    )
 
 def compilar(archivo, ejecutable, *archivos_adicionales):
     """Compila uno o varios archivos C mediante GCC."""
@@ -23,6 +65,8 @@ def compilar(archivo, ejecutable, *archivos_adicionales):
             "-std=c11",
             "-Wall",
             "-Wextra",
+            "-I",
+            str(SQLITE),
             str(archivo),
             *[str(a) for a in archivos_adicionales],
             "-o",
@@ -33,22 +77,25 @@ def compilar(archivo, ejecutable, *archivos_adicionales):
         timeout=60
     )
 
+def ejecutar(entradas, directorio=None):
+    """Ejecuta el programa en un entorno de prueba."""
 
-def ejecutar(entradas):
-    """Ejecuta el programa y devuelve su salida."""
+    if directorio is None:
+
+        with tempfile.TemporaryDirectory() as temporal:
+            return ejecutar(entradas, temporal)
 
     resultado = subprocess.run(
         [str(PROGRAMA)],
         input=entradas,
         capture_output=True,
         text=True,
-        cwd=RAIZ,
-        timeout=5,
+        cwd=directorio,
+        timeout=10,
         check=True
     )
 
     return resultado.stdout
-
 
 class PruebasFinancieras(unittest.TestCase):
 
@@ -57,12 +104,17 @@ class PruebasFinancieras(unittest.TestCase):
 
         BUILD.mkdir(exist_ok=True)
 
+        # Compilar SQLite
+        compilar_sqlite()
+
         # Compilar el programa principal
         compilar(
             RAIZ / "main.c",
             PROGRAMA,
             RAIZ / "movimientos.c",
-            RAIZ / "validaciones.c"
+            RAIZ / "validaciones.c",
+            RAIZ / "database.c",
+            SQLITE_OBJ
         )
 
         # Compilar la prueba de estructuras
@@ -420,7 +472,7 @@ class PruebasFinancieras(unittest.TestCase):
             salida
         )
 
-    # PRUEBA DE INGRESOS Y GASTOS COMBINADOS
+    # PRUEBA DE MOVIMIENTOS COMBINADOS
 
     def test_movimientos_combinados(self):
 
@@ -458,6 +510,111 @@ class PruebasFinancieras(unittest.TestCase):
         self.assertIn("ID: 3\n", salida)
         self.assertIn("Movimientos registrados: 3\n", salida)
 
+    # NUEVAS PRUEBAS DE SQLITE
+
+    def test_creacion_base_datos(self):
+
+        with tempfile.TemporaryDirectory() as temporal:
+
+            salida = ejecutar("0\n", temporal)
+
+            self.assertIn(
+                "Base de datos inicializada correctamente.",
+                salida
+            )
+
+            ruta = Path(temporal) / "finanzas.db"
+
+            self.assertTrue(ruta.is_file())
+            self.assertGreater(ruta.stat().st_size, 0)
+
+    def test_estructura_base_datos(self):
+
+        with tempfile.TemporaryDirectory() as temporal:
+
+            ejecutar("0\n", temporal)
+
+            ruta = Path(temporal) / "finanzas.db"
+
+            with closing(sqlite3.connect(ruta)) as conexion:
+
+                columnas = conexion.execute(
+                    "PRAGMA table_info(movimientos)"
+                ).fetchall()
+
+                nombres = [columna[1] for columna in columnas]
+
+                self.assertEqual(
+                    nombres,
+                    [
+                        "id",
+                        "tipo",
+                        "fecha",
+                        "descripcion",
+                        "categoria",
+                        "monto_centavos"
+                    ]
+                )
+
+                self.assertEqual(columnas[0][5], 1)
+
+                self.assertEqual(
+                    columnas[-1][2],
+                    "INTEGER"
+                )
+
+    def test_reapertura_base_datos(self):
+
+        with tempfile.TemporaryDirectory() as temporal:
+
+            ejecutar("0\n", temporal)
+
+            salida = ejecutar("0\n", temporal)
+
+            self.assertIn(
+                "Base de datos inicializada correctamente.",
+                salida
+            )
+
+            ruta = Path(temporal) / "finanzas.db"
+
+            with closing(sqlite3.connect(ruta)) as conexion:
+
+                resultado = conexion.execute(
+                    "SELECT COUNT(*) FROM movimientos"
+                ).fetchone()
+
+                self.assertEqual(resultado[0], 0)
+
+    def test_error_apertura_base_datos(self):
+
+        with tempfile.TemporaryDirectory() as temporal:
+
+            # Crear una carpeta con el nombre de la base
+            # para provocar un error de apertura.
+            ruta = Path(temporal) / "finanzas.db"
+            ruta.mkdir()
+
+            resultado = subprocess.run(
+                [str(PROGRAMA)],
+                input="0\n",
+                capture_output=True,
+                text=True,
+                cwd=temporal,
+                timeout=10
+            )
+
+            self.assertNotEqual(resultado.returncode, 0)
+
+            self.assertIn(
+                "Error al abrir la base de datos",
+                resultado.stderr
+            )
+
+            self.assertNotIn(
+                "SISTEMA DE GESTION FINANCIERA PERSONAL",
+                resultado.stdout
+            )
 
 if __name__ == "__main__":
 

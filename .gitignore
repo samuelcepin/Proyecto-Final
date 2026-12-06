@@ -21,3 +21,6 @@ Thumbs.db
 # Archivos generados por Python
 __pycache__/
 *.pyc
+
+# Biblioteca externa de SQLite
+sqlite/

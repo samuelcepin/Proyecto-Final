@@ -13,6 +13,7 @@
 #include <string.h>
 #include "modelo.h"
 #include "movimientos.h"
+#include "database.h"
 
 // Prototipo de funciones
 void mostrarMenu(void);
@@ -25,11 +26,26 @@ int main(void)
     char entrada[32];
     char extra;
 
-    // Arreglo de movimientos financieros
     Movimiento movimientos[MAX_MOVIMIENTOS];
-
-    // Contador de movimientos registrados
     size_t cantidad = 0;
+
+    // Puntero a la base de datos
+    sqlite3 *db = NULL;
+
+    // Abrir la base de datos
+    if (!abrirBaseDatos("finanzas.db", &db))
+    {
+        return 1;
+    }
+
+    // Crear las tablas
+    if (!inicializarBaseDatos(db))
+    {
+        cerrarBaseDatos(db);
+        return 1;
+    }
+
+    printf("\nBase de datos inicializada correctamente.\n");
 
     do
     {
@@ -72,7 +88,7 @@ int main(void)
                                       MAX_MOVIMIENTOS))
                 {
                     printf("\nRegistro cancelado por fin de entrada.\n");
-                    return 0;
+                    opcion = 0;
                 }
 
                 break;
@@ -84,7 +100,7 @@ int main(void)
                                     MAX_MOVIMIENTOS))
                 {
                     printf("\nRegistro cancelado por fin de entrada.\n");
-                    return 0;
+                    opcion = 0;
                 }
 
                 break;
@@ -114,6 +130,9 @@ int main(void)
         }
 
     } while (opcion != 0);
+
+    // Cerrar la base de datos antes de finalizar
+    cerrarBaseDatos(db);
 
     return 0;
 }
