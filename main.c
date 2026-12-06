@@ -78,7 +78,15 @@ int main(void)
                 break;
 
             case 2:
-                printf("\nRegistro de gastos.\n");
+
+                if (!registrarGasto(movimientos,
+                                    &cantidad,
+                                    MAX_MOVIMIENTOS))
+                {
+                    printf("\nRegistro cancelado por fin de entrada.\n");
+                    return 0;
+                }
+
                 break;
 
             case 3:

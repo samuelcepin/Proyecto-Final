@@ -1,7 +1,9 @@
 
+
 import subprocess
 import unittest
 from pathlib import Path
+
 
 # Rutas del proyecto
 RAIZ = Path(__file__).resolve().parent.parent
@@ -10,6 +12,7 @@ BUILD = RAIZ / "build"
 PROGRAMA = BUILD / "finanzas.exe"
 PRUEBA_MODELO = BUILD / "prueba_modelo.exe"
 PRUEBA_VALIDACIONES = BUILD / "prueba_validaciones.exe"
+
 
 def compilar(archivo, ejecutable, *archivos_adicionales):
     """Compila uno o varios archivos C mediante GCC."""
@@ -30,6 +33,7 @@ def compilar(archivo, ejecutable, *archivos_adicionales):
         timeout=60
     )
 
+
 def ejecutar(entradas):
     """Ejecuta el programa y devuelve su salida."""
 
@@ -45,11 +49,11 @@ def ejecutar(entradas):
 
     return resultado.stdout
 
+
 class PruebasFinancieras(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        """Prepara y compila los programas antes de las pruebas."""
 
         BUILD.mkdir(exist_ok=True)
 
@@ -74,6 +78,8 @@ class PruebasFinancieras(unittest.TestCase):
             RAIZ / "validaciones.c"
         )
 
+    # PRUEBAS DEL MENU PRINCIPAL
+
     def test_menu_principal(self):
 
         salida = ejecutar("0\n")
@@ -86,7 +92,6 @@ class PruebasFinancieras(unittest.TestCase):
     def test_opciones_validas(self):
 
         opciones = {
-            "2": "Registro de gastos.",
             "3": "Reporte semanal.",
             "4": "Reporte mensual.",
             "5": "Estadisticas financieras.",
@@ -126,10 +131,7 @@ class PruebasFinancieras(unittest.TestCase):
 
                 salida = ejecutar(entrada + "\n0\n")
 
-                self.assertIn(
-                    "Entrada invalida",
-                    salida
-                )
+                self.assertIn("Entrada invalida", salida)
 
                 self.assertIn(
                     "Gracias por utilizar el sistema.",
@@ -153,6 +155,8 @@ class PruebasFinancieras(unittest.TestCase):
             "SISTEMA DE GESTION FINANCIERA PERSONAL",
             salida
         )
+
+    # PRUEBAS DE ESTRUCTURAS Y VALIDACIONES
 
     def test_estructuras_de_datos(self):
 
@@ -186,7 +190,7 @@ class PruebasFinancieras(unittest.TestCase):
             resultado.stdout
         )
 
-    # Nuevas pruebas del registro de ingresos
+    # PRUEBAS DEL REGISTRO DE INGRESOS
 
     def test_registrar_ingreso(self):
 
@@ -231,20 +235,13 @@ class PruebasFinancieras(unittest.TestCase):
 
         salida = ejecutar(entrada)
 
-        self.assertEqual(
-            salida.count("Fecha invalida"),
-            2
-        )
+        self.assertEqual(salida.count("Fecha invalida"), 2)
 
         self.assertEqual(
-            salida.count("Descripcion invalida"),
-            3
+            salida.count("Descripcion invalida"), 3
         )
 
-        self.assertEqual(
-            salida.count("Monto invalido"),
-            3
-        )
+        self.assertEqual(salida.count("Monto invalido"), 3)
 
         self.assertEqual(
             salida.count("Ingreso registrado correctamente."),
@@ -300,6 +297,167 @@ class PruebasFinancieras(unittest.TestCase):
             "Registro cancelado por fin de entrada.",
             salida
         )
+
+    # PRUEBAS DEL REGISTRO DE GASTOS
+
+    def test_registrar_gasto(self):
+
+        entrada = (
+            "2\n"
+            "05/12/2026\n"
+            "Compra de alimentos\n"
+            "Alimentacion\n"
+            "1500.50\n"
+            "0\n"
+        )
+
+        salida = ejecutar(entrada)
+
+        self.assertIn(
+            "Gasto registrado correctamente.",
+            salida
+        )
+
+        self.assertIn("ID: 1\n", salida)
+        self.assertIn("Fecha: 05/12/2026", salida)
+        self.assertIn("Descripcion: Compra de alimentos", salida)
+        self.assertIn("Categoria: Alimentacion", salida)
+        self.assertIn("Monto: RD$ 1500.50", salida)
+        self.assertIn("Movimientos registrados: 1\n", salida)
+
+    def test_gasto_datos_invalidos(self):
+
+        entrada = (
+            "2\n"
+            "31/02/2026\n"
+            "05/12/2026\n"
+            "\n"
+            "Compra\n"
+            "\n"
+            "   \n"
+            + "a" * 40 + "\n"
+            + "b" * 300 + "\n"
+            "Alimentacion\n"
+            "0\n"
+            "-50\n"
+            "12.345\n"
+            "250,75\n"
+            "0\n"
+        )
+
+        salida = ejecutar(entrada)
+
+        self.assertEqual(salida.count("Fecha invalida"), 1)
+
+        self.assertEqual(
+            salida.count("Descripcion invalida"), 1
+        )
+
+        self.assertEqual(
+            salida.count("Categoria invalida"), 4
+        )
+
+        self.assertEqual(salida.count("Monto invalido"), 3)
+
+        self.assertEqual(
+            salida.count("Gasto registrado correctamente."),
+            1
+        )
+
+        self.assertIn("Categoria: Alimentacion", salida)
+        self.assertIn("Monto: RD$ 250.75", salida)
+        self.assertIn("Movimientos registrados: 1\n", salida)
+
+    def test_varios_gastos(self):
+
+        entrada = (
+            "2\n"
+            "05/12/2026\n"
+            "Compra\n"
+            "Alimentacion\n"
+            "500\n"
+            "2\n"
+            "06/12/2026\n"
+            "Pasaje\n"
+            "Transporte\n"
+            "100\n"
+            "0\n"
+        )
+
+        salida = ejecutar(entrada)
+
+        self.assertEqual(
+            salida.count("Gasto registrado correctamente."),
+            2
+        )
+
+        self.assertIn("ID: 1\n", salida)
+        self.assertIn("ID: 2\n", salida)
+        self.assertIn("Categoria: Alimentacion", salida)
+        self.assertIn("Categoria: Transporte", salida)
+        self.assertIn("Monto: RD$ 500.00", salida)
+        self.assertIn("Monto: RD$ 100.00", salida)
+        self.assertIn("Movimientos registrados: 2\n", salida)
+
+    def test_gasto_incompleto(self):
+
+        entrada = (
+            "2\n"
+            "05/12/2026\n"
+            "Compra\n"
+            "Alimentacion\n"
+        )
+
+        salida = ejecutar(entrada)
+
+        self.assertNotIn(
+            "Gasto registrado correctamente.",
+            salida
+        )
+
+        self.assertIn(
+            "Registro cancelado por fin de entrada.",
+            salida
+        )
+
+    # PRUEBA DE INGRESOS Y GASTOS COMBINADOS
+
+    def test_movimientos_combinados(self):
+
+        entrada = (
+            "1\n"
+            "01/12/2026\n"
+            "Salario\n"
+            "25000\n"
+            "2\n"
+            "05/12/2026\n"
+            "Compra\n"
+            "Alimentacion\n"
+            "500\n"
+            "1\n"
+            "06/12/2026\n"
+            "Trabajo adicional\n"
+            "1000\n"
+            "0\n"
+        )
+
+        salida = ejecutar(entrada)
+
+        self.assertEqual(
+            salida.count("Ingreso registrado correctamente."),
+            2
+        )
+
+        self.assertEqual(
+            salida.count("Gasto registrado correctamente."),
+            1
+        )
+
+        self.assertIn("ID: 1\n", salida)
+        self.assertIn("ID: 2\n", salida)
+        self.assertIn("ID: 3\n", salida)
+        self.assertIn("Movimientos registrados: 3\n", salida)
+
 
 if __name__ == "__main__":
 

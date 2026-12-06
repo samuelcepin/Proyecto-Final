@@ -10,4 +10,8 @@ int registrarIngreso(Movimiento movimientos[],
                     size_t *cantidad,
                     size_t capacidad);
 
+int registrarGasto(Movimiento movimientos[],
+                  size_t *cantidad,
+                  size_t capacidad);
+
 #endif

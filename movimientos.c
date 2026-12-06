@@ -26,7 +26,6 @@ static int leerLinea(char *texto, int capacidad)
 
     *salto = '\0';
 
-    // Eliminar retorno de carro si existe
     size_t longitud = strlen(texto);
 
     if (longitud > 0 && texto[longitud - 1] == '\r')
@@ -35,12 +34,13 @@ static int leerLinea(char *texto, int capacidad)
     return 1;
 }
 
-// Registrar un nuevo ingreso
-int registrarIngreso(Movimiento movimientos[],
-                    size_t *cantidad,
-                    size_t capacidad)
+// Funcion comun para registrar ingresos y gastos
+static int registrarMovimiento(Movimiento movimientos[],
+                               size_t *cantidad,
+                               size_t capacidad,
+                               TipoMovimiento tipo)
 {
-    Movimiento ingreso = {0};
+    Movimiento movimiento = {0};
     char entrada[256];
     int resultado;
 
@@ -50,13 +50,16 @@ int registrarIngreso(Movimiento movimientos[],
         return 1;
     }
 
+    movimiento.tipo = tipo;
+
     printf("\n==========================================\n");
-    printf("          REGISTRO DE INGRESOS\n");
+
+    printf("          REGISTRO DE %s\n",
+           tipo == INGRESO ? "INGRESOS" : "GASTOS");
+
     printf("==========================================\n");
 
-    ingreso.tipo = INGRESO;
-
-    // Solicitar y validar la fecha
+    // Solicitar la fecha
     while (1)
     {
         printf("Fecha (DD/MM/AAAA): ");
@@ -67,13 +70,13 @@ int registrarIngreso(Movimiento movimientos[],
             return 0;
 
         if (resultado == 1 &&
-            convertirFecha(entrada, &ingreso.fecha))
+            convertirFecha(entrada, &movimiento.fecha))
             break;
 
         printf("Fecha invalida. Intente nuevamente.\n");
     }
 
-    // Solicitar y validar la descripcion
+    // Solicitar la descripcion
     while (1)
     {
         printf("Descripcion: ");
@@ -86,14 +89,41 @@ int registrarIngreso(Movimiento movimientos[],
         if (resultado == 1 &&
             validarTexto(entrada, MAX_DESCRIPCION))
         {
-            strcpy(ingreso.descripcion, entrada);
+            strcpy(movimiento.descripcion, entrada);
             break;
         }
 
         printf("Descripcion invalida. Intente nuevamente.\n");
     }
 
-    // Solicitar y validar el monto
+    // Solicitar categoria solamente para los gastos
+    if (tipo == GASTO)
+    {
+        while (1)
+        {
+            printf("Categoria: ");
+
+            resultado = leerLinea(entrada, sizeof(entrada));
+
+            if (resultado == 0)
+                return 0;
+
+            if (resultado == 1 &&
+                validarTexto(entrada, MAX_CATEGORIA))
+            {
+                strcpy(movimiento.categoria, entrada);
+                break;
+            }
+
+            printf("Categoria invalida. Intente nuevamente.\n");
+        }
+    }
+    else
+    {
+        strcpy(movimiento.categoria, "Ingresos");
+    }
+
+    // Solicitar el monto
     while (1)
     {
         printf("Monto en RD$: ");
@@ -104,38 +134,62 @@ int registrarIngreso(Movimiento movimientos[],
             return 0;
 
         if (resultado == 1 &&
-            convertirMonto(entrada, &ingreso.montoCentavos))
+            convertirMonto(entrada, &movimiento.montoCentavos))
             break;
 
         printf("Monto invalido. Intente nuevamente.\n");
     }
 
-    // Asignar identificador y categoria
-    ingreso.id = (long long)(*cantidad) + 1;
+    // Guardar solamente cuando todos los datos son validos
+    movimiento.id = (long long)(*cantidad) + 1;
 
-    strcpy(ingreso.categoria, "Ingresos");
-
-    // Guardar el ingreso en el arreglo
-    movimientos[*cantidad] = ingreso;
+    movimientos[*cantidad] = movimiento;
 
     (*cantidad)++;
 
-    // Mostrar confirmacion
-    printf("\nIngreso registrado correctamente.\n");
-    printf("ID: %lld\n", ingreso.id);
+    // Mostrar la confirmacion
+    printf("\n%s registrado correctamente.\n",
+           tipo == INGRESO ? "Ingreso" : "Gasto");
+
+    printf("ID: %lld\n", movimiento.id);
 
     printf("Fecha: %02d/%02d/%04d\n",
-           ingreso.fecha.dia,
-           ingreso.fecha.mes,
-           ingreso.fecha.anio);
+           movimiento.fecha.dia,
+           movimiento.fecha.mes,
+           movimiento.fecha.anio);
 
-    printf("Descripcion: %s\n", ingreso.descripcion);
+    printf("Descripcion: %s\n", movimiento.descripcion);
+
+    if (tipo == GASTO)
+        printf("Categoria: %s\n", movimiento.categoria);
 
     printf("Monto: RD$ %lld.%02lld\n",
-           ingreso.montoCentavos / 100,
-           ingreso.montoCentavos % 100);
+           movimiento.montoCentavos / 100,
+           movimiento.montoCentavos % 100);
 
     printf("Movimientos registrados: %zu\n", *cantidad);
 
     return 1;
+}
+
+// Registrar un ingreso
+int registrarIngreso(Movimiento movimientos[],
+                    size_t *cantidad,
+                    size_t capacidad)
+{
+    return registrarMovimiento(movimientos,
+                               cantidad,
+                               capacidad,
+                               INGRESO);
+}
+
+// Registrar un gasto
+int registrarGasto(Movimiento movimientos[],
+                  size_t *cantidad,
+                  size_t capacidad)
+{
+    return registrarMovimiento(movimientos,
+                               cantidad,
+                               capacidad,
+                               GASTO);
 }
