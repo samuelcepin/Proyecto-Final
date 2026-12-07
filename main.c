@@ -16,6 +16,7 @@
 #include "modelo.h"
 #include "movimientos.h"
 #include "database.h"
+#include "resumen.h"
 
 void mostrarMenu(void);
 void mostrarMovimiento(const Movimiento *movimiento);
@@ -107,7 +108,7 @@ int main(void)
                 break;
 
             case 5:
-                printf("\nEstadisticas financieras.\n");
+                mostrarResumen(calcularResumen(movimientos, cantidad));
                 break;
 
             case 6:
@@ -159,7 +160,7 @@ void mostrarMenu(void)
     printf("==========================================\n");
 }
 
-// Presentar un movimiento con el formato monetario corregido
+// Mostrar un movimiento
 void mostrarMovimiento(const Movimiento *movimiento)
 {
     printf("ID: %lld\n", movimiento->id);
@@ -173,7 +174,6 @@ void mostrarMovimiento(const Movimiento *movimiento)
            movimiento->fecha.anio);
 
     printf("Descripcion: %s\n", movimiento->descripcion);
-
     printf("Categoria: %s\n", movimiento->categoria);
 
     printf("Monto: RD$ %lld.%02lld\n",
@@ -241,7 +241,6 @@ void buscarMovimiento(const Movimiento movimientos[], size_t cantidad)
     if (salto > entrada && salto[-1] == '\r')
         salto[-1] = '\0';
 
-    // Aceptar unicamente digitos
     if (entrada[0] == '\0' ||
         strspn(entrada, "0123456789") != strlen(entrada))
     {
@@ -249,7 +248,6 @@ void buscarMovimiento(const Movimiento movimientos[], size_t cantidad)
         return;
     }
 
-    // Convertir el ID y controlar desbordamientos
     errno = 0;
     id = strtoll(entrada, &fin, 10);
 
@@ -259,15 +257,12 @@ void buscarMovimiento(const Movimiento movimientos[], size_t cantidad)
         return;
     }
 
-    // Recorrer el arreglo hasta encontrar el movimiento
     for (size_t i = 0; i < cantidad; i++)
     {
         if (movimientos[i].id == id)
         {
             printf("\nMOVIMIENTO ENCONTRADO\n");
-
             mostrarMovimiento(&movimientos[i]);
-
             return;
         }
     }
@@ -287,7 +282,7 @@ static int compararFechas(Fecha a, Fecha b)
     return a.dia - b.dia;
 }
 
-// Ordenamiento por insercion sobre los indices del arreglo
+// Ordenamiento por insercion
 void mostrarHistorialOrdenado(const Movimiento movimientos[],
                                size_t cantidad)
 {
@@ -301,11 +296,9 @@ void mostrarHistorialOrdenado(const Movimiento movimientos[],
         return;
     }
 
-    // Inicializar el arreglo de indices
     for (size_t i = 0; i < cantidad; i++)
         indices[i] = i;
 
-    // Aplicar el algoritmo de insercion
     for (size_t i = 1; i < cantidad; i++)
     {
         size_t actual = indices[i];
@@ -322,9 +315,9 @@ void mostrarHistorialOrdenado(const Movimiento movimientos[],
         indices[j] = actual;
     }
 
-    // Mostrar los movimientos en orden cronologico
     for (size_t i = 0; i < cantidad; i++)
         mostrarMovimiento(&movimientos[indices[i]]);
 
     printf("Total de movimientos: %zu\n", cantidad);
 }
+
