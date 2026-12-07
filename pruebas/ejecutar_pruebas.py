@@ -5,7 +5,6 @@ import tempfile
 from pathlib import Path
 from contextlib import closing
 
-
 RAIZ = Path(__file__).resolve().parent.parent
 BUILD = RAIZ / "build"
 SQLITE = RAIZ / "sqlite"
@@ -14,7 +13,6 @@ PROGRAMA = BUILD / "finanzas.exe"
 PRUEBA_MODELO = BUILD / "prueba_modelo.exe"
 PRUEBA_VALIDACIONES = BUILD / "prueba_validaciones.exe"
 SQLITE_OBJ = BUILD / "sqlite3.o"
-
 
 def compilar_sqlite():
 
@@ -25,7 +23,6 @@ def compilar_sqlite():
         raise FileNotFoundError("Faltan sqlite/sqlite3.c y sqlite/sqlite3.h")
 
     if SQLITE_OBJ.exists():
-
         ultima_modificacion = max(
             fuente.stat().st_mtime,
             encabezado.stat().st_mtime
@@ -42,7 +39,6 @@ def compilar_sqlite():
         cwd=RAIZ, check=True, timeout=180
     )
 
-
 def compilar(archivo, ejecutable, *archivos_adicionales):
 
     subprocess.run(
@@ -52,11 +48,9 @@ def compilar(archivo, ejecutable, *archivos_adicionales):
         cwd=RAIZ, check=True, timeout=60
     )
 
-
 def ejecutar(entradas, directorio=None):
 
     if directorio is None:
-
         with tempfile.TemporaryDirectory() as temporal:
             return ejecutar(entradas, temporal)
 
@@ -72,28 +66,21 @@ def ejecutar(entradas, directorio=None):
 
     return resultado.stdout
 
-
 def leerMovimientos(directorio):
 
     ruta = Path(directorio) / "finanzas.db"
 
     with closing(sqlite3.connect(ruta)) as conexion:
-
         return conexion.execute(
             "SELECT id, tipo, fecha, descripcion, categoria, monto_centavos "
             "FROM movimientos ORDER BY id"
         ).fetchall()
 
-
-# Funciones auxiliares para generar entradas de prueba
-
 def ingreso(fecha, descripcion, monto):
     return f"1\n{fecha}\n{descripcion}\n{monto}\n"
 
-
 def gasto(fecha, descripcion, categoria, monto):
     return f"2\n{fecha}\n{descripcion}\n{categoria}\n{monto}\n"
-
 
 class PruebasFinancieras(unittest.TestCase):
 
@@ -151,9 +138,7 @@ class PruebasFinancieras(unittest.TestCase):
     def test_opciones_invalidas(self):
 
         for opcion in ["10", "99", "100"]:
-
             with self.subTest(opcion=opcion):
-
                 self.assertIn(
                     "Entrada invalida",
                     ejecutar(opcion + "\n0\n")
@@ -162,7 +147,6 @@ class PruebasFinancieras(unittest.TestCase):
     def test_entradas_invalidas(self):
 
         for entrada in ["abc", "12", "1x", "-1", "", "9" * 40]:
-
             with self.subTest(entrada=entrada):
 
                 salida = ejecutar(entrada + "\n0\n")
@@ -229,8 +213,7 @@ class PruebasFinancieras(unittest.TestCase):
     def test_registrar_ingreso(self):
 
         salida = ejecutar(
-            ingreso("05/12/2026", "Salario", "25000.50")
-            + "0\n"
+            ingreso("05/12/2026", "Salario", "25000.50") + "0\n"
         )
 
         self.comprobar_mensajes(salida, [
@@ -278,8 +261,7 @@ class PruebasFinancieras(unittest.TestCase):
         )
 
         self.comprobar_mensajes(salida, [
-            "ID: 1\n",
-            "ID: 2\n",
+            "ID: 1\n", "ID: 2\n",
             "Monto: RD$ 25000.00",
             "Monto: RD$ 1500.25",
             "Movimientos registrados: 2\n"
@@ -289,13 +271,8 @@ class PruebasFinancieras(unittest.TestCase):
 
         salida = ejecutar("1\n05/12/2026\nSalario\n")
 
-        self.assertNotIn(
-            "Ingreso registrado correctamente.", salida
-        )
-
-        self.assertIn(
-            "Registro cancelado por fin de entrada.", salida
-        )
+        self.assertNotIn("Ingreso registrado correctamente.", salida)
+        self.assertIn("Registro cancelado por fin de entrada.", salida)
 
     # ==========================================
     # PRUEBAS DE GASTOS
@@ -358,8 +335,7 @@ class PruebasFinancieras(unittest.TestCase):
         )
 
         self.comprobar_mensajes(salida, [
-            "ID: 1\n",
-            "ID: 2\n",
+            "ID: 1\n", "ID: 2\n",
             "Categoria: Alimentacion",
             "Categoria: Transporte",
             "Monto: RD$ 500.00",
@@ -369,17 +345,10 @@ class PruebasFinancieras(unittest.TestCase):
 
     def test_gasto_incompleto(self):
 
-        salida = ejecutar(
-            "2\n05/12/2026\nCompra\nAlimentacion\n"
-        )
+        salida = ejecutar("2\n05/12/2026\nCompra\nAlimentacion\n")
 
-        self.assertNotIn(
-            "Gasto registrado correctamente.", salida
-        )
-
-        self.assertIn(
-            "Registro cancelado por fin de entrada.", salida
-        )
+        self.assertNotIn("Gasto registrado correctamente.", salida)
+        self.assertIn("Registro cancelado por fin de entrada.", salida)
 
     def test_movimientos_combinados(self):
 
@@ -399,9 +368,7 @@ class PruebasFinancieras(unittest.TestCase):
         )
 
         self.comprobar_mensajes(salida, [
-            "ID: 1\n",
-            "ID: 2\n",
-            "ID: 3\n",
+            "ID: 1\n", "ID: 2\n", "ID: 3\n",
             "Movimientos registrados: 3\n"
         ])
 
@@ -440,14 +407,8 @@ class PruebasFinancieras(unittest.TestCase):
 
                 self.assertEqual(
                     [columna[1] for columna in columnas],
-                    [
-                        "id",
-                        "tipo",
-                        "fecha",
-                        "descripcion",
-                        "categoria",
-                        "monto_centavos"
-                    ]
+                    ["id", "tipo", "fecha", "descripcion",
+                     "categoria", "monto_centavos"]
                 )
 
                 self.assertEqual(columnas[0][5], 1)
@@ -484,7 +445,8 @@ class PruebasFinancieras(unittest.TestCase):
             self.assertNotEqual(resultado.returncode, 0)
 
             self.assertIn(
-                "Error al abrir la base de datos", resultado.stderr
+                "Error al abrir la base de datos",
+                resultado.stderr
             )
 
             self.assertNotIn(
@@ -570,9 +532,7 @@ class PruebasFinancieras(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as temporal:
 
-            ejecutar(
-                "1\n05/12/2026\nSalario\n", temporal
-            )
+            ejecutar("1\n05/12/2026\nSalario\n", temporal)
 
             ejecutar(
                 "2\n05/12/2026\nCompra\nAlimentacion\n",
@@ -626,17 +586,9 @@ class PruebasFinancieras(unittest.TestCase):
                 + "0\n", temporal
             )
 
-            self.assertIn(
-                "No se pudo guardar el movimiento.", salida
-            )
-
-            self.assertNotIn(
-                "Gasto registrado correctamente.", salida
-            )
-
-            self.assertIn(
-                "Movimientos registrados: 1\n", salida
-            )
+            self.assertIn("No se pudo guardar el movimiento.", salida)
+            self.assertNotIn("Gasto registrado correctamente.", salida)
+            self.assertIn("Movimientos registrados: 1\n", salida)
 
             self.assertEqual(
                 leerMovimientos(temporal),
@@ -678,9 +630,7 @@ class PruebasFinancieras(unittest.TestCase):
     def test_historial_vacio(self):
 
         for opcion in ["7", "8", "9"]:
-
             with self.subTest(opcion=opcion):
-
                 self.assertIn(
                     "No hay movimientos registrados.",
                     ejecutar(opcion + "\n0\n")
@@ -698,14 +648,9 @@ class PruebasFinancieras(unittest.TestCase):
         historial = salida.split("HISTORIAL FINANCIERO", 1)[1]
 
         for monto in ["25000.00", "500.05", "0.01"]:
+            self.assertIn("Monto: RD$ " + monto + "\n", historial)
 
-            self.assertIn(
-                "Monto: RD$ " + monto + "\n", historial
-            )
-
-        self.assertIn(
-            "Total de movimientos: 3\n", historial
-        )
+        self.assertIn("Total de movimientos: 3\n", historial)
 
     def test_historial_recuperado(self):
 
@@ -763,7 +708,6 @@ class PruebasFinancieras(unittest.TestCase):
         for id_invalido in [
             "abc", "-1", "0", "1x", "", "9" * 25, "9" * 80
         ]:
-
             with self.subTest(id=id_invalido):
 
                 salida = ejecutar(
@@ -790,9 +734,7 @@ class PruebasFinancieras(unittest.TestCase):
             + "9\n0\n"
         )
 
-        historial = salida.split(
-            "HISTORIAL ORDENADO POR FECHA", 1
-        )[1]
+        historial = salida.split("HISTORIAL ORDENADO POR FECHA", 1)[1]
 
         ids = [
             linea for linea in historial.splitlines()
@@ -948,30 +890,24 @@ class PruebasFinancieras(unittest.TestCase):
             + "3\n07/12/2026\n0\n"
         )
 
-        self.assertIn(
-            "Periodo: 07/12/2026 al 13/12/2026", salida
-        )
+        self.assertIn("Periodo: 07/12/2026 al 13/12/2026", salida)
 
         self.comprobar_resumen(
             salida,
             "1000.00", "250.05", "RD$ 749.95",
-            1, 1, "Superavit",
-            "REPORTE SEMANAL"
+            1, 1, "Superavit", "REPORTE SEMANAL"
         )
 
     def test_reporte_semanal_vacio(self):
 
         salida = ejecutar("3\n07/12/2026\n0\n")
 
-        self.assertIn(
-            "No hay movimientos en este periodo.", salida
-        )
+        self.assertIn("No hay movimientos en este periodo.", salida)
 
         self.comprobar_resumen(
             salida,
             "0.00", "0.00", "RD$ 0.00",
-            0, 0, "Equilibrio",
-            "REPORTE SEMANAL"
+            0, 0, "Equilibrio", "REPORTE SEMANAL"
         )
 
     def test_reporte_semanal_bisiesto(self):
@@ -981,30 +917,24 @@ class PruebasFinancieras(unittest.TestCase):
             + "3\n26/02/2024\n0\n"
         )
 
-        self.assertIn(
-            "Periodo: 26/02/2024 al 03/03/2024", salida
-        )
+        self.assertIn("Periodo: 26/02/2024 al 03/03/2024", salida)
 
         self.comprobar_resumen(
             salida,
             "0.00", "10.00", "-RD$ 10.00",
-            0, 1, "Deficit",
-            "REPORTE SEMANAL"
+            0, 1, "Deficit", "REPORTE SEMANAL"
         )
 
     def test_reporte_semanal_cambio_anio(self):
 
         salida = ejecutar("3\n28/12/2026\n0\n")
 
-        self.assertIn(
-            "Periodo: 28/12/2026 al 03/01/2027", salida
-        )
+        self.assertIn("Periodo: 28/12/2026 al 03/01/2027", salida)
 
     def test_reporte_semanal_fecha_invalida(self):
 
         salida = ejecutar(
-            "3\n"
-            "31/02/2026\n"
+            "3\n31/02/2026\n"
             + "9" * 80
             + "\n30/12/9999\n07/12/2026\n0\n"
         )
@@ -1038,20 +968,14 @@ class PruebasFinancieras(unittest.TestCase):
             )
 
             antes = leerMovimientos(temporal)
+            salida = ejecutar("3\n07/12/2026\n0\n", temporal)
 
-            salida = ejecutar(
-                "3\n07/12/2026\n0\n", temporal
-            )
-
-            self.assertIn(
-                "Movimientos recuperados: 2\n", salida
-            )
+            self.assertIn("Movimientos recuperados: 2\n", salida)
 
             self.comprobar_resumen(
                 salida,
                 "1000.00", "0.05", "RD$ 999.95",
-                1, 1, "Superavit",
-                "REPORTE SEMANAL"
+                1, 1, "Superavit", "REPORTE SEMANAL"
             )
 
             self.assertEqual(leerMovimientos(temporal), antes)
@@ -1070,16 +994,12 @@ class PruebasFinancieras(unittest.TestCase):
             + "4\n12\n2026\n0\n"
         )
 
-        self.assertIn(
-            "Periodo: 01/12/2026 al 31/12/2026",
-            salida
-        )
+        self.assertIn("Periodo: 01/12/2026 al 31/12/2026", salida)
 
         self.comprobar_resumen(
             salida,
             "1000.00", "250.05", "RD$ 749.95",
-            1, 1, "Superavit",
-            "REPORTE MENSUAL"
+            1, 1, "Superavit", "REPORTE MENSUAL"
         )
 
     def test_reporte_mensual_duracion(self):
@@ -1095,12 +1015,9 @@ class PruebasFinancieras(unittest.TestCase):
         ]
 
         for mes, anio, ultimo_dia in casos:
-
             with self.subTest(mes=mes, anio=anio):
 
-                salida = ejecutar(
-                    f"4\n{mes}\n{anio}\n0\n"
-                )
+                salida = ejecutar(f"4\n{mes}\n{anio}\n0\n")
 
                 periodo = (
                     f"Periodo: 01/{mes:02d}/{anio:04d} "
@@ -1113,75 +1030,46 @@ class PruebasFinancieras(unittest.TestCase):
 
         salida = ejecutar("4\n12\n2026\n0\n")
 
-        self.assertIn(
-            "No hay movimientos en este periodo.",
-            salida
-        )
+        self.assertIn("No hay movimientos en este periodo.", salida)
 
         self.comprobar_resumen(
             salida,
             "0.00", "0.00", "RD$ 0.00",
-            0, 0, "Equilibrio",
-            "REPORTE MENSUAL"
+            0, 0, "Equilibrio", "REPORTE MENSUAL"
         )
 
     def test_reporte_mensual_datos_invalidos(self):
 
         entrada = (
-            "4\n"
-            "13\n"
-            "abc\n"
-            "-1\n"
+            "4\n13\nabc\n-1\n"
             + "9" * 80
-            + "\n12\n"
-            "10000\n"
-            "2026x\n"
-            "-1\n"
-            "2026\n"
-            "0\n"
+            + "\n12\n10000\n2026x\n-1\n2026\n0\n"
         )
 
         salida = ejecutar(entrada)
 
-        self.assertEqual(
-            salida.count("Mes invalido"), 4
-        )
+        self.assertEqual(salida.count("Mes invalido"), 4)
+        self.assertEqual(salida.count("Anio invalido"), 3)
 
-        self.assertEqual(
-            salida.count("Anio invalido"), 3
-        )
-
-        self.assertIn(
-            "Periodo: 01/12/2026 al 31/12/2026",
-            salida
-        )
+        self.assertIn("Periodo: 01/12/2026 al 31/12/2026", salida)
 
     def test_reporte_mensual_cancelacion(self):
 
-        entradas = [
-            "4\n0\n0\n",
-            "4\n12\n0\n0\n"
-        ]
-
-        for entrada in entradas:
-
+        for entrada in ["4\n0\n0\n", "4\n12\n0\n0\n"]:
             with self.subTest(entrada=entrada):
 
                 salida = ejecutar(entrada)
 
-                self.assertIn("Reporte cancelado.", salida)
-
-                self.assertIn(
-                    "Gracias por utilizar el sistema.",
-                    salida
-                )
+                self.comprobar_mensajes(salida, [
+                    "Reporte cancelado.",
+                    "Gracias por utilizar el sistema."
+                ])
 
                 self.assertNotIn("Periodo:", salida)
 
     def test_reporte_mensual_entrada_incompleta(self):
 
         for entrada in ["4\n", "4\n12\n"]:
-
             with self.subTest(entrada=entrada):
 
                 salida = ejecutar(entrada)
@@ -1195,39 +1083,23 @@ class PruebasFinancieras(unittest.TestCase):
 
             ejecutar(
                 ingreso("01/12/2026", "Salario", "25000")
-                + gasto(
-                    "15/12/2026",
-                    "Compra",
-                    "Alimentacion",
-                    "1500.50"
-                )
-                + "0\n",
-                temporal
+                + gasto("15/12/2026", "Compra", "Alimentacion", "1500.50")
+                + "0\n", temporal
             )
 
             antes = leerMovimientos(temporal)
 
-            salida = ejecutar(
-                "4\n12\n2026\n0\n",
-                temporal
-            )
+            salida = ejecutar("4\n12\n2026\n0\n", temporal)
 
-            self.assertIn(
-                "Movimientos recuperados: 2\n",
-                salida
-            )
+            self.assertIn("Movimientos recuperados: 2\n", salida)
 
             self.comprobar_resumen(
                 salida,
                 "25000.00", "1500.50", "RD$ 23499.50",
-                1, 1, "Superavit",
-                "REPORTE MENSUAL"
+                1, 1, "Superavit", "REPORTE MENSUAL"
             )
 
-            self.assertEqual(
-                leerMovimientos(temporal),
-                antes
-            )
+            self.assertEqual(leerMovimientos(temporal), antes)
 
     def test_reporte_mensual_separacion_anios(self):
 
@@ -1242,10 +1114,189 @@ class PruebasFinancieras(unittest.TestCase):
         self.comprobar_resumen(
             salida,
             "1000.00", "200.00", "RD$ 800.00",
-            1, 1, "Superavit",
-            "REPORTE MENSUAL"
+            1, 1, "Superavit", "REPORTE MENSUAL"
         )
 
+    # ==========================================
+    # PRUEBAS DE GASTOS POR CATEGORIA
+    # ==========================================
+
+    def test_categorias_sin_gastos(self):
+
+        entradas = [
+            "5\n0\n",
+            ingreso("05/12/2026", "Salario", "25000") + "5\n0\n"
+        ]
+
+        for entrada in entradas:
+            with self.subTest(entrada=entrada):
+
+                salida = ejecutar(entrada)
+
+                categorias = salida.split("GASTOS POR CATEGORIA", 1)[1]
+
+                self.assertIn("No hay gastos para analizar.", categorias)
+                self.assertNotIn("Categoria de mayor gasto:", categorias)
+
+    def test_categoria_mayor_gasto(self):
+
+        salida = ejecutar(
+            ingreso("01/12/2026", "Salario", "25000")
+            + gasto("02/12/2026", "Compra", "Alimentacion", "1000.05")
+            + gasto("03/12/2026", "Pasaje", "Transporte", "1500")
+            + gasto("04/12/2026", "Supermercado", "Alimentacion", "800")
+            + "5\n0\n"
+        )
+
+        categorias = salida.split("GASTOS POR CATEGORIA", 1)[1]
+
+        self.comprobar_mensajes(categorias, [
+            "Categoria: alimentacion\n"
+            "Total acumulado: RD$ 1800.05\n"
+            "Cantidad de gastos: 2\n",
+
+            "Categoria: transporte\n"
+            "Total acumulado: RD$ 1500.00\n"
+            "Cantidad de gastos: 1\n",
+
+            "Categoria de mayor gasto: alimentacion\n"
+            "Gasto acumulado: RD$ 1800.05\n",
+
+            "Total de categorias: 2\n",
+            "Total de gastos analizados: RD$ 3300.05\n"
+        ])
+
+        self.assertNotIn("Categoria: ingresos\n", categorias)
+
+    def test_categorias_normalizadas(self):
+
+        salida = ejecutar(
+            gasto("01/12/2026", "Compra A", "Alimentacion", "100")
+            + gasto("02/12/2026", "Compra B", "ALIMENTACION", "200")
+            + gasto("03/12/2026", "Compra C", "  alimentacion  ", "300")
+            + gasto("04/12/2026", "Factura A", "Servicios Publicos", "10")
+            + gasto("05/12/2026", "Factura B", "servicios   publicos", "20")
+            + "5\n0\n"
+        )
+
+        categorias = salida.split("GASTOS POR CATEGORIA", 1)[1]
+
+        self.comprobar_mensajes(categorias, [
+            "Total de categorias: 2\n",
+
+            "Categoria: alimentacion\n"
+            "Total acumulado: RD$ 600.00\n"
+            "Cantidad de gastos: 3\n",
+
+            "Categoria: servicios publicos\n"
+            "Total acumulado: RD$ 30.00\n"
+            "Cantidad de gastos: 2\n",
+
+            "Categoria de mayor gasto: alimentacion\n",
+            "Gasto acumulado: RD$ 600.00\n"
+        ])
+
+    def test_categorias_empate(self):
+
+        salida = ejecutar(
+            gasto("01/12/2026", "Compra", "Alimentacion", "500")
+            + gasto("02/12/2026", "Pasaje", "Transporte", "500")
+            + gasto("03/12/2026", "Factura", "Servicios", "100")
+            + "5\n0\n"
+        )
+
+        categorias = salida.split("GASTOS POR CATEGORIA", 1)[1]
+
+        self.assertEqual(
+            categorias.count("Categoria de mayor gasto:"), 2
+        )
+
+        self.comprobar_mensajes(categorias, [
+            "Categoria de mayor gasto: alimentacion\n",
+            "Categoria de mayor gasto: transporte\n"
+        ])
+
+        self.assertEqual(
+            categorias.count("Gasto acumulado: RD$ 500.00\n"), 2
+        )
+
+        self.assertNotIn(
+            "Categoria de mayor gasto: servicios\n",
+            categorias
+        )
+
+    def test_categorias_reporte_semanal(self):
+
+        salida = ejecutar(
+            gasto("06/12/2026", "Compra anterior", "Servicios", "9000")
+            + gasto("07/12/2026", "Compra", "Alimentacion", "500")
+            + gasto("13/12/2026", "Pasaje", "Transporte", "100")
+            + gasto("14/12/2026", "Compra posterior", "Educacion", "8000")
+            + "3\n07/12/2026\n0\n"
+        )
+
+        categorias = salida.split("GASTOS POR CATEGORIA", 1)[1]
+
+        self.comprobar_mensajes(categorias, [
+            "Total de categorias: 2\n",
+            "Total de gastos analizados: RD$ 600.00\n",
+            "Categoria de mayor gasto: alimentacion\n",
+            "Gasto acumulado: RD$ 500.00\n"
+        ])
+
+        self.assertNotIn("Categoria: servicios\n", categorias)
+        self.assertNotIn("Categoria: educacion\n", categorias)
+
+    def test_categorias_reporte_mensual(self):
+
+        salida = ejecutar(
+            gasto("30/11/2026", "Compra anterior", "Servicios", "9000")
+            + gasto("01/12/2026", "Compra", "Alimentacion", "500")
+            + gasto("31/12/2026", "Pasaje", "Transporte", "700")
+            + gasto("01/01/2027", "Compra posterior", "Educacion", "8000")
+            + "4\n12\n2026\n0\n"
+        )
+
+        categorias = salida.split("GASTOS POR CATEGORIA", 1)[1]
+
+        self.comprobar_mensajes(categorias, [
+            "Total de categorias: 2\n",
+            "Total de gastos analizados: RD$ 1200.00\n",
+            "Categoria de mayor gasto: transporte\n",
+            "Gasto acumulado: RD$ 700.00\n"
+        ])
+
+        self.assertNotIn("Categoria: servicios\n", categorias)
+        self.assertNotIn("Categoria: educacion\n", categorias)
+
+    def test_categorias_recuperadas(self):
+
+        with tempfile.TemporaryDirectory() as temporal:
+
+            ejecutar(
+                gasto("01/12/2026", "Compra A", "Transporte", "0.10")
+                + gasto("02/12/2026", "Compra B", "TRANSPORTE", "0.20")
+                + "0\n", temporal
+            )
+
+            antes = leerMovimientos(temporal)
+
+            salida = ejecutar("5\n0\n", temporal)
+
+            categorias = salida.split("GASTOS POR CATEGORIA", 1)[1]
+
+            self.comprobar_mensajes(categorias, [
+                "Total de categorias: 1\n",
+                "Categoria de mayor gasto: transporte\n",
+                "Gasto acumulado: RD$ 0.30\n"
+            ])
+
+            self.assertEqual(leerMovimientos(temporal), antes)
+
+            self.assertEqual(
+                [fila[4] for fila in antes],
+                ["Transporte", "TRANSPORTE"]
+            )
 
 if __name__ == "__main__":
 

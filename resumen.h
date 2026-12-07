@@ -15,6 +15,15 @@ typedef struct
 
 } ResumenFinanciero;
 
+// Estructura para acumular gastos por categoria
+typedef struct
+{
+    char nombre[MAX_CATEGORIA];
+    long long totalCentavos;
+    size_t cantidadGastos;
+
+} CategoriaGasto;
+
 ResumenFinanciero calcularResumen(
     const Movimiento movimientos[],
     size_t cantidad
@@ -40,6 +49,11 @@ void mostrarReporteSemanal(
 );
 
 void mostrarReporteMensual(
+    const Movimiento movimientos[],
+    size_t cantidad
+);
+
+void mostrarCategorias(
     const Movimiento movimientos[],
     size_t cantidad
 );

@@ -2,6 +2,7 @@
 #include <string.h>
 #include "resumen.h"
 #include "validaciones.h"
+#include "movimientos.h"
 
 // Acumular un movimiento
 void acumularMovimiento(ResumenFinanciero *resumen,
@@ -121,6 +122,183 @@ static void mostrarMonto(long long centavos)
            centavos % 100);
 }
 
+// Normalizar el nombre de una categoria
+static void normalizarCategoria(const char *origen,
+                                char destino[])
+{
+    size_t j = 0;
+    int espacioPendiente = 0;
+
+    for (size_t i = 0; origen[i] != '\0'; i++)
+    {
+        char caracter = origen[i];
+
+        // Ignorar espacios iniciales y repetidos
+        if (caracter == ' ')
+        {
+            if (j > 0)
+                espacioPendiente = 1;
+
+            continue;
+        }
+
+        if (espacioPendiente)
+        {
+            destino[j++] = ' ';
+            espacioPendiente = 0;
+        }
+
+        // Convertir letras ASCII mayusculas a minusculas
+        if (caracter >= 'A' && caracter <= 'Z')
+            caracter = caracter - 'A' + 'a';
+
+        destino[j++] = caracter;
+    }
+
+    destino[j] = '\0';
+}
+
+// Agrupar y mostrar las categorias de mayor gasto
+static void mostrarCategoriasPeriodo(
+    const Movimiento movimientos[],
+    size_t cantidad,
+    const Fecha *inicio,
+    const Fecha *fin)
+{
+    CategoriaGasto categorias[MAX_MOVIMIENTOS];
+
+    size_t cantidadCategorias = 0;
+    long long mayorGasto = 0;
+    long long totalGastos = 0;
+
+    printf("\n==========================================\n");
+    printf("          GASTOS POR CATEGORIA\n");
+    printf("==========================================\n");
+
+    for (size_t i = 0; i < cantidad; i++)
+    {
+        // Ignorar los ingresos
+        if (movimientos[i].tipo != GASTO)
+            continue;
+
+        // Filtrar por fechas cuando exista un periodo
+        if (inicio != NULL && fin != NULL)
+        {
+            long actual = claveFecha(movimientos[i].fecha);
+
+            if (actual < claveFecha(*inicio) ||
+                actual > claveFecha(*fin))
+            {
+                continue;
+            }
+        }
+
+        char nombre[MAX_CATEGORIA];
+
+        normalizarCategoria(
+            movimientos[i].categoria,
+            nombre
+        );
+
+        size_t j;
+
+        // Buscar si la categoria ya existe
+        for (j = 0; j < cantidadCategorias; j++)
+        {
+            if (strcmp(categorias[j].nombre, nombre) == 0)
+                break;
+        }
+
+        // Crear una nueva categoria cuando sea necesario
+        if (j == cantidadCategorias)
+        {
+            if (cantidadCategorias >= MAX_MOVIMIENTOS)
+            {
+                printf("Capacidad de categorias alcanzada.\n");
+                return;
+            }
+
+            strcpy(categorias[j].nombre, nombre);
+
+            categorias[j].totalCentavos = 0;
+            categorias[j].cantidadGastos = 0;
+
+            cantidadCategorias++;
+        }
+
+        // Acumular el gasto en su categoria
+        categorias[j].totalCentavos +=
+            movimientos[i].montoCentavos;
+
+        categorias[j].cantidadGastos++;
+
+        totalGastos += movimientos[i].montoCentavos;
+    }
+
+    // Comprobar si existen gastos
+    if (cantidadCategorias == 0)
+    {
+        printf("No hay gastos para analizar.\n");
+        return;
+    }
+
+    // Mostrar los resultados de cada categoria
+    for (size_t i = 0; i < cantidadCategorias; i++)
+    {
+        printf("Categoria: %s\n", categorias[i].nombre);
+
+        printf("Total acumulado: ");
+        mostrarMonto(categorias[i].totalCentavos);
+        printf("\n");
+
+        printf("Cantidad de gastos: %zu\n",
+               categorias[i].cantidadGastos);
+
+        printf("------------------------------------------\n");
+
+        // Determinar el mayor monto acumulado
+        if (categorias[i].totalCentavos > mayorGasto)
+            mayorGasto = categorias[i].totalCentavos;
+    }
+
+    printf("Total de categorias: %zu\n", cantidadCategorias);
+
+    printf("Total de gastos analizados: ");
+    mostrarMonto(totalGastos);
+    printf("\n");
+
+    printf("------------------------------------------\n");
+
+    // Mostrar todas las categorias empatadas en el mayor gasto
+    for (size_t i = 0; i < cantidadCategorias; i++)
+    {
+        if (categorias[i].totalCentavos == mayorGasto)
+        {
+            printf("Categoria de mayor gasto: %s\n",
+                   categorias[i].nombre);
+
+            printf("Gasto acumulado: ");
+            mostrarMonto(mayorGasto);
+            printf("\n");
+        }
+    }
+
+    printf("==========================================\n");
+}
+
+// Mostrar las categorias de todos los movimientos
+void mostrarCategorias(
+    const Movimiento movimientos[],
+    size_t cantidad)
+{
+    mostrarCategoriasPeriodo(
+        movimientos,
+        cantidad,
+        NULL,
+        NULL
+    );
+}
+
 // Mostrar los resultados financieros
 static void mostrarTotales(ResumenFinanciero resumen)
 {
@@ -225,6 +403,13 @@ static void mostrarPeriodo(
     }
 
     mostrarTotales(resumen);
+
+    mostrarCategoriasPeriodo(
+        movimientos,
+        cantidad,
+        &inicio,
+        &fin
+    );
 }
 
 // Generar el reporte semanal
@@ -302,7 +487,6 @@ static int leerNumero(const char *mensaje,
         {
             int valor = 0;
 
-            // Convertir los caracteres en un numero
             for (size_t i = 0; entrada[i] != '\0'; i++)
             {
                 valor = valor * 10 + entrada[i] - '0';
@@ -330,7 +514,6 @@ void mostrarReporteMensual(
     printf("             REPORTE MENSUAL\n");
     printf("==========================================\n");
 
-    // Solicitar y validar el mes
     if (!leerNumero(
             "Mes (1-12) o 0 para cancelar: ",
             "Mes invalido. Intente nuevamente.",
@@ -340,7 +523,6 @@ void mostrarReporteMensual(
         return;
     }
 
-    // Solicitar y validar el anio
     if (!leerNumero(
             "Anio (1-9999) o 0 para cancelar: ",
             "Anio invalido. Intente nuevamente.",
@@ -350,7 +532,6 @@ void mostrarReporteMensual(
         return;
     }
 
-    // Determinar las fechas del periodo
     Fecha inicio = {1, mes, anio};
 
     Fecha fin = {
