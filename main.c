@@ -110,6 +110,7 @@ int main(void)
             case 5:
                 mostrarResumen(calcularResumen(movimientos, cantidad));
                 mostrarCategorias(movimientos, cantidad);
+                mostrarDiaMayorGasto(movimientos, cantidad, NULL, NULL);
                 break;
 
             case 6:

@@ -98,6 +98,7 @@ class PruebasFinancieras(unittest.TestCase):
             RAIZ / "validaciones.c",
             RAIZ / "database.c",
             RAIZ / "resumen.c",
+            RAIZ / "dias.c",
             SQLITE_OBJ
         )
 
@@ -271,8 +272,13 @@ class PruebasFinancieras(unittest.TestCase):
 
         salida = ejecutar("1\n05/12/2026\nSalario\n")
 
-        self.assertNotIn("Ingreso registrado correctamente.", salida)
-        self.assertIn("Registro cancelado por fin de entrada.", salida)
+        self.assertNotIn(
+            "Ingreso registrado correctamente.", salida
+        )
+
+        self.assertIn(
+            "Registro cancelado por fin de entrada.", salida
+        )
 
     # ==========================================
     # PRUEBAS DE GASTOS
@@ -347,8 +353,13 @@ class PruebasFinancieras(unittest.TestCase):
 
         salida = ejecutar("2\n05/12/2026\nCompra\nAlimentacion\n")
 
-        self.assertNotIn("Gasto registrado correctamente.", salida)
-        self.assertIn("Registro cancelado por fin de entrada.", salida)
+        self.assertNotIn(
+            "Gasto registrado correctamente.", salida
+        )
+
+        self.assertIn(
+            "Registro cancelado por fin de entrada.", salida
+        )
 
     def test_movimientos_combinados(self):
 
@@ -1297,6 +1308,188 @@ class PruebasFinancieras(unittest.TestCase):
                 [fila[4] for fila in antes],
                 ["Transporte", "TRANSPORTE"]
             )
+
+    # ==========================================
+    # PRUEBAS DEL DIA DE MAYOR GASTO
+    # ==========================================
+
+    def test_dia_mayor_gasto_vacio(self):
+
+        entradas = [
+            "5\n0\n",
+            ingreso("05/12/2026", "Salario", "25000") + "5\n0\n"
+        ]
+
+        for entrada in entradas:
+            with self.subTest(entrada=entrada):
+
+                salida = ejecutar(entrada)
+
+                dias = salida.split("GASTOS POR DIA", 1)[1]
+
+                self.assertIn(
+                    "No hay gastos para analizar por dia.",
+                    dias
+                )
+
+                self.assertNotIn("Dia de mayor gasto:", dias)
+
+    def test_dia_mayor_gasto_acumulado(self):
+
+        salida = ejecutar(
+            gasto("01/12/2026", "Compra", "Alimentacion", "500.05")
+            + gasto("02/12/2026", "Pasaje", "Transporte", "900")
+            + ingreso("03/12/2026", "Salario", "25000")
+            + gasto("01/12/2026", "Matricula", "Educacion", "750")
+            + gasto("03/12/2026", "Factura", "Servicios", "400")
+            + "5\n0\n"
+        )
+
+        dias = salida.split("GASTOS POR DIA", 1)[1]
+
+        self.comprobar_mensajes(dias, [
+            "Dias con gastos: 3\n",
+            "Dia de mayor gasto: 01/12/2026\n",
+            "Gasto acumulado del dia: RD$ 1250.05\n",
+            "Cantidad de gastos del dia: 2\n"
+        ])
+
+        self.assertEqual(
+            dias.count("Dia de mayor gasto:"), 1
+        )
+
+    def test_dias_separacion_fechas(self):
+
+        salida = ejecutar(
+            gasto("05/12/2025", "Compra A", "Alimentacion", "400")
+            + gasto("05/11/2026", "Compra B", "Alimentacion", "600")
+            + gasto("05/12/2026", "Compra C", "Alimentacion", "500")
+            + "5\n0\n"
+        )
+
+        dias = salida.split("GASTOS POR DIA", 1)[1]
+
+        self.comprobar_mensajes(dias, [
+            "Dias con gastos: 3\n",
+            "Dia de mayor gasto: 05/11/2026\n",
+            "Gasto acumulado del dia: RD$ 600.00\n",
+            "Cantidad de gastos del dia: 1\n"
+        ])
+
+        self.assertEqual(
+            dias.count("Dia de mayor gasto:"), 1
+        )
+
+    def test_dias_empate(self):
+
+        salida = ejecutar(
+            gasto("01/12/2026", "Compra", "Alimentacion", "100")
+            + gasto("02/12/2026", "Pasaje", "Transporte", "300")
+            + gasto("01/12/2026", "Factura", "Servicios", "200")
+            + gasto("03/12/2026", "Compra adicional", "Educacion", "50")
+            + "5\n0\n"
+        )
+
+        dias = salida.split("GASTOS POR DIA", 1)[1]
+
+        self.assertEqual(
+            dias.count("Dia de mayor gasto:"), 2
+        )
+
+        self.comprobar_mensajes(dias, [
+            "Dia de mayor gasto: 01/12/2026\n",
+            "Dia de mayor gasto: 02/12/2026\n"
+        ])
+
+        self.assertEqual(
+            dias.count("Gasto acumulado del dia: RD$ 300.00\n"),
+            2
+        )
+
+        self.assertNotIn(
+            "Dia de mayor gasto: 03/12/2026\n", dias
+        )
+
+    def test_dias_reporte_semanal(self):
+
+        salida = ejecutar(
+            gasto("06/12/2026", "Compra anterior", "Servicios", "9000")
+            + gasto("07/12/2026", "Compra", "Alimentacion", "500")
+            + gasto("13/12/2026", "Pasaje", "Transporte", "100")
+            + gasto("13/12/2026", "Factura", "Servicios", "600")
+            + gasto("14/12/2026", "Compra posterior", "Educacion", "8000")
+            + "3\n07/12/2026\n0\n"
+        )
+
+        dias = salida.split("GASTOS POR DIA", 1)[1]
+
+        self.comprobar_mensajes(dias, [
+            "Dias con gastos: 2\n",
+            "Dia de mayor gasto: 13/12/2026\n",
+            "Gasto acumulado del dia: RD$ 700.00\n",
+            "Cantidad de gastos del dia: 2\n"
+        ])
+
+        self.assertEqual(
+            dias.count("Dia de mayor gasto:"), 1
+        )
+
+        self.assertNotIn("Dia de mayor gasto: 06/12/2026", dias)
+        self.assertNotIn("Dia de mayor gasto: 14/12/2026", dias)
+
+    def test_dias_reporte_mensual(self):
+
+        salida = ejecutar(
+            gasto("30/11/2026", "Compra anterior", "Servicios", "9000")
+            + gasto("01/12/2026", "Compra", "Alimentacion", "500")
+            + gasto("31/12/2026", "Pasaje", "Transporte", "700")
+            + gasto("31/12/2026", "Factura", "Servicios", "300.05")
+            + gasto("01/01/2027", "Compra posterior", "Educacion", "8000")
+            + "4\n12\n2026\n0\n"
+        )
+
+        dias = salida.split("GASTOS POR DIA", 1)[1]
+
+        self.comprobar_mensajes(dias, [
+            "Dias con gastos: 2\n",
+            "Dia de mayor gasto: 31/12/2026\n",
+            "Gasto acumulado del dia: RD$ 1000.05\n",
+            "Cantidad de gastos del dia: 2\n"
+        ])
+
+        self.assertEqual(
+            dias.count("Dia de mayor gasto:"), 1
+        )
+
+        self.assertNotIn("Dia de mayor gasto: 30/11/2026", dias)
+        self.assertNotIn("Dia de mayor gasto: 01/01/2027", dias)
+
+    def test_dias_recuperados(self):
+
+        with tempfile.TemporaryDirectory() as temporal:
+
+            ejecutar(
+                gasto("05/12/2026", "Compra A", "Alimentacion", "0.10")
+                + gasto("05/12/2026", "Compra B", "Transporte", "0.20")
+                + gasto("06/12/2026", "Compra C", "Servicios", "0.15")
+                + "0\n",
+                temporal
+            )
+
+            antes = leerMovimientos(temporal)
+
+            salida = ejecutar("5\n0\n", temporal)
+
+            dias = salida.split("GASTOS POR DIA", 1)[1]
+
+            self.comprobar_mensajes(dias, [
+                "Dias con gastos: 2\n",
+                "Dia de mayor gasto: 05/12/2026\n",
+                "Gasto acumulado del dia: RD$ 0.30\n",
+                "Cantidad de gastos del dia: 2\n"
+            ])
+
+            self.assertEqual(leerMovimientos(temporal), antes)
 
 if __name__ == "__main__":
 

@@ -148,7 +148,7 @@ static void normalizarCategoria(const char *origen,
             espacioPendiente = 0;
         }
 
-        // Convertir letras ASCII mayusculas a minusculas
+        // Convertir mayusculas ASCII a minusculas
         if (caracter >= 'A' && caracter <= 'Z')
             caracter = caracter - 'A' + 'a';
 
@@ -209,7 +209,7 @@ static void mostrarCategoriasPeriodo(
                 break;
         }
 
-        // Crear una nueva categoria cuando sea necesario
+        // Crear una nueva categoria
         if (j == cantidadCategorias)
         {
             if (cantidadCategorias >= MAX_MOVIMIENTOS)
@@ -269,7 +269,7 @@ static void mostrarCategoriasPeriodo(
 
     printf("------------------------------------------\n");
 
-    // Mostrar todas las categorias empatadas en el mayor gasto
+    // Mostrar todas las categorias empatadas
     for (size_t i = 0; i < cantidadCategorias; i++)
     {
         if (categorias[i].totalCentavos == mayorGasto)
@@ -402,9 +402,19 @@ static void mostrarPeriodo(
         printf("No hay movimientos en este periodo.\n");
     }
 
+    // Mostrar ingresos, gastos y balance
     mostrarTotales(resumen);
 
+    // Mostrar los gastos por categoria
     mostrarCategoriasPeriodo(
+        movimientos,
+        cantidad,
+        &inicio,
+        &fin
+    );
+
+    // Mostrar el dia de mayor gasto
+    mostrarDiaMayorGasto(
         movimientos,
         cantidad,
         &inicio,
@@ -514,6 +524,7 @@ void mostrarReporteMensual(
     printf("             REPORTE MENSUAL\n");
     printf("==========================================\n");
 
+    // Solicitar y validar el mes
     if (!leerNumero(
             "Mes (1-12) o 0 para cancelar: ",
             "Mes invalido. Intente nuevamente.",
@@ -523,6 +534,7 @@ void mostrarReporteMensual(
         return;
     }
 
+    // Solicitar y validar el anio
     if (!leerNumero(
             "Anio (1-9999) o 0 para cancelar: ",
             "Anio invalido. Intente nuevamente.",
@@ -532,6 +544,7 @@ void mostrarReporteMensual(
         return;
     }
 
+    // Determinar las fechas del periodo
     Fecha inicio = {1, mes, anio};
 
     Fecha fin = {
@@ -542,3 +555,4 @@ void mostrarReporteMensual(
 
     mostrarPeriodo(movimientos, cantidad, inicio, fin);
 }
+
