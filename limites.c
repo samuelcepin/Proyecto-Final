@@ -2,6 +2,7 @@
 #include <string.h>
 #include "limites.h"
 #include "validaciones.h"
+#include "utilidades.h"
 
 // Crear la tabla de limites mensuales
 int inicializarLimites(sqlite3 *db)
@@ -26,7 +27,8 @@ int inicializarLimites(sqlite3 *db)
 }
 
 // Guardar o actualizar un limite mensual
-int guardarLimite(sqlite3 *db, int mes, int anio, long long limite)
+int guardarLimite(sqlite3 *db, int mes, int anio,
+                  long long limite)
 {
     const char *sql =
         "INSERT OR REPLACE INTO limites_mensuales "
@@ -68,9 +70,13 @@ int guardarLimite(sqlite3 *db, int mes, int anio, long long limite)
     return resultado == SQLITE_DONE;
 }
 
+// Consultar un limite mensual
 // 1: encontrado, 0: no existe, -1: error
-int consultarLimite(sqlite3 *db, int mes, int anio,
-                    long long *limite)
+int consultarLimite(
+    sqlite3 *db,
+    int mes,
+    int anio,
+    long long *limite)
 {
     const char *sql =
         "SELECT limite_centavos FROM limites_mensuales "
@@ -95,10 +101,12 @@ int consultarLimite(sqlite3 *db, int mes, int anio,
 
     if (resultado == SQLITE_ROW)
     {
-        long long valor = sqlite3_column_int64(consulta, 0);
+        long long valor =
+            sqlite3_column_int64(consulta, 0);
 
         if (sqlite3_column_type(consulta, 0) == SQLITE_INTEGER &&
-            valor > 0 && valor <= MAX_MONTO_CENTAVOS)
+            valor > 0 &&
+            valor <= MAX_MONTO_CENTAVOS)
         {
             *limite = valor;
             estado = 1;
@@ -117,83 +125,14 @@ int consultarLimite(sqlite3 *db, int mes, int anio,
     return estado;
 }
 
-// Leer una linea y controlar su longitud
-static int leerLinea(char entrada[], int capacidad)
+// Mostrar una linea con un monto
+static void mostrarMontoLinea(
+    const char *mensaje,
+    long long centavos)
 {
-    if (fgets(entrada, capacidad, stdin) == NULL)
-        return 0;
-
-    char *salto = strchr(entrada, '\n');
-
-    if (salto == NULL)
-    {
-        int caracter;
-
-        while ((caracter = getchar()) != '\n' &&
-               caracter != EOF)
-        {
-        }
-
-        return -1;
-    }
-
-    *salto = '\0';
-
-    if (salto > entrada && salto[-1] == '\r')
-        salto[-1] = '\0';
-
-    return 1;
-}
-
-// Leer y validar un numero entero
-static int leerNumero(const char *mensaje,
-                      const char *error,
-                      int maximo,
-                      int *numero)
-{
-    char entrada[64];
-
-    while (1)
-    {
-        printf("%s", mensaje);
-
-        int resultado = leerLinea(entrada, sizeof(entrada));
-
-        if (resultado == 0)
-            return 0;
-
-        if (resultado == 1 && strcmp(entrada, "0") == 0)
-            return 0;
-
-        if (resultado == 1 &&
-            strlen(entrada) > 0 &&
-            strlen(entrada) <= 4 &&
-            strspn(entrada, "0123456789") == strlen(entrada))
-        {
-            int valor = 0;
-
-            for (size_t i = 0; entrada[i] != '\0'; i++)
-                valor = valor * 10 + entrada[i] - '0';
-
-            if (valor >= 1 && valor <= maximo)
-            {
-                *numero = valor;
-                return 1;
-            }
-        }
-
-        printf("%s\n", error);
-    }
-}
-
-// Mostrar un monto monetario
-static void mostrarMonto(const char *mensaje,
-                         long long centavos)
-{
-    printf("%sRD$ %lld.%02lld\n",
-           mensaje,
-           centavos / 100,
-           centavos % 100);
+    printf("%s", mensaje);
+    mostrarMonto(centavos);
+    printf("\n");
 }
 
 // Comprobar los gastos respecto al limite mensual
@@ -207,12 +146,15 @@ void comprobarLimiteMensual(
     long long gastos = 0;
 
     if (consultarLimite(
-            db, fecha.mes, fecha.anio, &limite) != 1)
+            db,
+            fecha.mes,
+            fecha.anio,
+            &limite) != 1)
     {
         return;
     }
 
-    // Acumular solamente los gastos del mes seleccionado
+    // Acumular los gastos del mes
     for (size_t i = 0; i < cantidad; i++)
     {
         if (movimientos[i].tipo == GASTO &&
@@ -227,14 +169,14 @@ void comprobarLimiteMensual(
            fecha.mes,
            fecha.anio);
 
-    mostrarMonto("Limite mensual: ", limite);
-    mostrarMonto("Gastos acumulados: ", gastos);
+    mostrarMontoLinea("Limite mensual: ", limite);
+    mostrarMontoLinea("Gastos acumulados: ", gastos);
 
     if (gastos > limite)
     {
         printf("ALERTA: Limite mensual superado.\n");
 
-        mostrarMonto(
+        mostrarMontoLinea(
             "Exceso del limite: ",
             gastos - limite
         );
@@ -247,7 +189,7 @@ void comprobarLimiteMensual(
     {
         printf("Gastos dentro del limite mensual.\n");
 
-        mostrarMonto(
+        mostrarMontoLinea(
             "Presupuesto disponible: ",
             limite - gastos
         );
@@ -261,34 +203,43 @@ void configurarLimiteMensual(
     size_t cantidad)
 {
     int mes, anio;
+
     char entrada[64];
+
     long long limite, anterior;
 
     printf("\nCONFIGURACION DEL LIMITE MENSUAL\n");
 
-    if (!leerNumero(
+    // Solicitar y validar el mes y el anio
+    if (leerNumeroPositivo(
             "Mes (1-12) o 0 para cancelar: ",
             "Mes invalido. Intente nuevamente.",
             12,
-            &mes) ||
-        !leerNumero(
+            &mes) != 1 ||
+
+        leerNumeroPositivo(
             "Anio (1-9999) o 0 para cancelar: ",
             "Anio invalido. Intente nuevamente.",
             9999,
-            &anio))
+            &anio) != 1)
     {
         printf("Configuracion cancelada.\n");
         return;
     }
 
-    // Consultar si ya existe un limite
-    int estado = consultarLimite(db, mes, anio, &anterior);
+    // Consultar el limite anterior
+    int estado = consultarLimite(
+        db,
+        mes,
+        anio,
+        &anterior
+    );
 
     if (estado == -1)
         return;
 
     if (estado == 1)
-        mostrarMonto("Limite actual: ", anterior);
+        mostrarMontoLinea("Limite actual: ", anterior);
 
     else
         printf("No hay limite configurado para este mes.\n");
@@ -298,7 +249,8 @@ void configurarLimiteMensual(
     {
         printf("Nuevo limite en RD$ (0 para cancelar): ");
 
-        int resultado = leerLinea(entrada, sizeof(entrada));
+        int resultado =
+            leerLineaComun(entrada, sizeof(entrada));
 
         if (resultado == 0 ||
             (resultado == 1 && strcmp(entrada, "0") == 0))
@@ -316,6 +268,7 @@ void configurarLimiteMensual(
         printf("Limite invalido. Intente nuevamente.\n");
     }
 
+    // Guardar el presupuesto
     if (!guardarLimite(db, mes, anio, limite))
     {
         printf("No se pudo guardar el limite mensual.\n");

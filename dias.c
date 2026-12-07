@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include "resumen.h"
 #include "movimientos.h"
+#include "utilidades.h"
 
 // Estructura para acumular gastos por fecha
 typedef struct
@@ -10,14 +11,6 @@ typedef struct
     size_t cantidadGastos;
 
 } GastoDiario;
-
-// Convertir una fecha en un numero comparable
-static long claveDia(Fecha fecha)
-{
-    return fecha.anio * 10000L +
-           fecha.mes * 100L +
-           fecha.dia;
-}
 
 // Determinar el dia de mayor gasto
 void mostrarDiaMayorGasto(
@@ -41,11 +34,11 @@ void mostrarDiaMayorGasto(
         if (movimientos[i].tipo != GASTO)
             continue;
 
-        long actual = claveDia(movimientos[i].fecha);
+        long actual = claveFecha(movimientos[i].fecha);
 
         // Filtrar por el periodo seleccionado
-        if ((inicio != NULL && actual < claveDia(*inicio)) ||
-            (fin != NULL && actual > claveDia(*fin)))
+        if ((inicio != NULL && actual < claveFecha(*inicio)) ||
+            (fin != NULL && actual > claveFecha(*fin)))
         {
             continue;
         }
@@ -55,7 +48,7 @@ void mostrarDiaMayorGasto(
         // Buscar si la fecha ya esta registrada
         for (j = 0; j < cantidadDias; j++)
         {
-            if (claveDia(dias[j].fecha) == actual)
+            if (claveFecha(dias[j].fecha) == actual)
                 break;
         }
 
@@ -69,24 +62,22 @@ void mostrarDiaMayorGasto(
             }
 
             dias[j].fecha = movimientos[i].fecha;
-
             dias[j].totalCentavos = 0;
             dias[j].cantidadGastos = 0;
 
             cantidadDias++;
         }
 
-        // Acumular los gastos del dia
-        dias[j].totalCentavos += movimientos[i].montoCentavos;
+        // Acumular los gastos diarios
+        dias[j].totalCentavos +=
+            movimientos[i].montoCentavos;
 
         dias[j].cantidadGastos++;
 
-        // Actualizar el mayor gasto
         if (dias[j].totalCentavos > mayorGasto)
             mayorGasto = dias[j].totalCentavos;
     }
 
-    // Comprobar si existen gastos
     if (cantidadDias == 0)
     {
         printf("No hay gastos para analizar por dia.\n");
@@ -95,7 +86,7 @@ void mostrarDiaMayorGasto(
 
     printf("Dias con gastos: %zu\n", cantidadDias);
 
-    // Mostrar todos los dias empatados en el mayor gasto
+    // Mostrar los dias de mayor gasto
     for (size_t i = 0; i < cantidadDias; i++)
     {
         if (dias[i].totalCentavos == mayorGasto)
@@ -105,9 +96,9 @@ void mostrarDiaMayorGasto(
                    dias[i].fecha.mes,
                    dias[i].fecha.anio);
 
-            printf("Gasto acumulado del dia: RD$ %lld.%02lld\n",
-                   mayorGasto / 100,
-                   mayorGasto % 100);
+            printf("Gasto acumulado del dia: ");
+            mostrarMonto(mayorGasto);
+            printf("\n");
 
             printf("Cantidad de gastos del dia: %zu\n",
                    dias[i].cantidadGastos);
