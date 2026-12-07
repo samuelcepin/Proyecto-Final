@@ -19,6 +19,10 @@
 #include "resumen.h"
 #include "limites.h"
 
+#ifdef CON_LIBCURL
+#include "divisas.h"
+#endif
+
 void mostrarMenu(void);
 void mostrarMovimiento(const Movimiento *movimiento);
 void mostrarHistorial(const Movimiento movimientos[], size_t cantidad);
@@ -83,6 +87,22 @@ int main(void)
             continue;
         }
 
+#ifdef CON_LIBCURL
+
+        // Comprobar la opcion de consulta de divisas
+        char letra;
+
+        if (sscanf(entrada, " %c %c", &letra, &extra) == 1 &&
+            (letra == 'D' || letra == 'd'))
+        {
+            mostrarTasaCambio(db);
+
+            opcion = -1;
+            continue;
+        }
+
+#endif
+
         if (sscanf(entrada, " %1d %c", &opcion, &extra) != 1)
         {
             printf("\nEntrada invalida.\n");
@@ -121,7 +141,6 @@ int main(void)
                 }
                 else if (cantidad > cantidadAnterior)
                 {
-                    // Comprobar el limite despues de guardar el gasto
                     comprobarLimiteMensual(
                         db,
                         movimientos,
@@ -142,7 +161,9 @@ int main(void)
                 break;
 
             case 5:
-                mostrarResumen(calcularResumen(movimientos, cantidad));
+                mostrarResumen(
+                    calcularResumen(movimientos, cantidad)
+                );
 
                 mostrarCategorias(movimientos, cantidad);
 
@@ -206,6 +227,11 @@ void mostrarMenu(void)
     printf("7. Consultar historial financiero\n");
     printf("8. Buscar movimiento por ID\n");
     printf("9. Ordenar movimientos por fecha\n");
+
+#ifdef CON_LIBCURL
+    printf("D. Consultar tasa de cambio USD/DOP\n");
+#endif
+
     printf("0. Salir\n");
     printf("==========================================\n");
 }
@@ -304,6 +330,7 @@ void buscarMovimiento(
     }
 
     errno = 0;
+
     id = strtoll(entrada, &fin, 10);
 
     if (errno == ERANGE || *fin != '\0' || id <= 0)
