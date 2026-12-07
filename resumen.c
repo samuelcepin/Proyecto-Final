@@ -43,7 +43,7 @@ static long claveFecha(Fecha fecha)
            fecha.dia;
 }
 
-// Calcular el resumen de un periodo determinado
+// Calcular el resumen de un periodo
 ResumenFinanciero calcularResumenPeriodo(
     const Movimiento movimientos[],
     size_t cantidad,
@@ -60,9 +60,7 @@ ResumenFinanciero calcularResumenPeriodo(
         long actual = claveFecha(movimientos[i].fecha);
 
         if (actual >= desde && actual <= hasta)
-        {
             acumularMovimiento(&resumen, &movimientos[i]);
-        }
     }
 
     return resumen;
@@ -95,7 +93,7 @@ static int avanzarDia(Fecha *fecha)
     return 1;
 }
 
-// Calcular el ultimo dia del periodo semanal
+// Calcular el final del periodo semanal
 static int calcularFinSemana(Fecha inicio, Fecha *fin)
 {
     *fin = inicio;
@@ -123,7 +121,7 @@ static void mostrarMonto(long long centavos)
            centavos % 100);
 }
 
-// Mostrar los resultados de cualquier resumen
+// Mostrar los resultados financieros
 static void mostrarTotales(ResumenFinanciero resumen)
 {
     printf("Total de ingresos: ");
@@ -171,67 +169,41 @@ void mostrarResumen(ResumenFinanciero resumen)
     mostrarTotales(resumen);
 }
 
-// Generar el reporte semanal
-void mostrarReporteSemanal(
-    const Movimiento movimientos[],
-    size_t cantidad)
+// Leer una entrada y controlar su longitud
+static int leerEntrada(char entrada[], int capacidad)
 {
-    char entrada[64];
-    Fecha inicio, fin;
+    if (fgets(entrada, capacidad, stdin) == NULL)
+        return 0;
 
-    printf("\n==========================================\n");
-    printf("             REPORTE SEMANAL\n");
-    printf("==========================================\n");
+    char *salto = strchr(entrada, '\n');
 
-    while (1)
+    if (salto == NULL)
     {
-        printf("Fecha inicial (DD/MM/AAAA) o 0 para cancelar: ");
+        int caracter;
 
-        if (fgets(entrada, sizeof(entrada), stdin) == NULL)
-            return;
-
-        char *salto = strchr(entrada, '\n');
-
-        if (salto == NULL)
+        while ((caracter = getchar()) != '\n' &&
+               caracter != EOF)
         {
-            int caracter;
-
-            while ((caracter = getchar()) != '\n' &&
-                   caracter != EOF)
-            {
-            }
-
-            printf("Fecha invalida. Intente nuevamente.\n");
-            continue;
         }
 
-        *salto = '\0';
-
-        if (salto > entrada && salto[-1] == '\r')
-            salto[-1] = '\0';
-
-        // Permitir cancelar el reporte
-        if (strcmp(entrada, "0") == 0)
-        {
-            printf("Reporte cancelado.\n");
-            return;
-        }
-
-        if (!convertirFecha(entrada, &inicio))
-        {
-            printf("Fecha invalida. Intente nuevamente.\n");
-            continue;
-        }
-
-        if (!calcularFinSemana(inicio, &fin))
-        {
-            printf("El periodo supera el anio 9999.\n");
-            continue;
-        }
-
-        break;
+        return -1;
     }
 
+    *salto = '\0';
+
+    if (salto > entrada && salto[-1] == '\r')
+        salto[-1] = '\0';
+
+    return 1;
+}
+
+// Mostrar el resumen de cualquier periodo
+static void mostrarPeriodo(
+    const Movimiento movimientos[],
+    size_t cantidad,
+    Fecha inicio,
+    Fecha fin)
+{
     printf("\nPeriodo: %02d/%02d/%04d al %02d/%02d/%04d\n",
            inicio.dia,
            inicio.mes,
@@ -253,4 +225,139 @@ void mostrarReporteSemanal(
     }
 
     mostrarTotales(resumen);
+}
+
+// Generar el reporte semanal
+void mostrarReporteSemanal(
+    const Movimiento movimientos[],
+    size_t cantidad)
+{
+    char entrada[64];
+    Fecha inicio, fin;
+
+    printf("\n==========================================\n");
+    printf("             REPORTE SEMANAL\n");
+    printf("==========================================\n");
+
+    while (1)
+    {
+        printf("Fecha inicial (DD/MM/AAAA) o 0 para cancelar: ");
+
+        int resultado = leerEntrada(entrada, sizeof(entrada));
+
+        if (resultado == 0)
+            return;
+
+        if (resultado == 1 && strcmp(entrada, "0") == 0)
+        {
+            printf("Reporte cancelado.\n");
+            return;
+        }
+
+        if (resultado != 1 || !convertirFecha(entrada, &inicio))
+        {
+            printf("Fecha invalida. Intente nuevamente.\n");
+            continue;
+        }
+
+        if (!calcularFinSemana(inicio, &fin))
+        {
+            printf("El periodo supera el anio 9999.\n");
+            continue;
+        }
+
+        break;
+    }
+
+    mostrarPeriodo(movimientos, cantidad, inicio, fin);
+}
+
+// Leer y validar un numero entero positivo
+static int leerNumero(const char *mensaje,
+                      const char *error,
+                      int maximo,
+                      int *numero)
+{
+    char entrada[64];
+
+    while (1)
+    {
+        printf("%s", mensaje);
+
+        int resultado = leerEntrada(entrada, sizeof(entrada));
+
+        if (resultado == 0)
+            return 0;
+
+        if (resultado == 1 && strcmp(entrada, "0") == 0)
+        {
+            printf("Reporte cancelado.\n");
+            return 0;
+        }
+
+        if (resultado == 1 &&
+            strlen(entrada) > 0 &&
+            strlen(entrada) <= 4 &&
+            strspn(entrada, "0123456789") == strlen(entrada))
+        {
+            int valor = 0;
+
+            // Convertir los caracteres en un numero
+            for (size_t i = 0; entrada[i] != '\0'; i++)
+            {
+                valor = valor * 10 + entrada[i] - '0';
+            }
+
+            if (valor >= 1 && valor <= maximo)
+            {
+                *numero = valor;
+                return 1;
+            }
+        }
+
+        printf("%s\n", error);
+    }
+}
+
+// Generar el reporte mensual
+void mostrarReporteMensual(
+    const Movimiento movimientos[],
+    size_t cantidad)
+{
+    int mes, anio;
+
+    printf("\n==========================================\n");
+    printf("             REPORTE MENSUAL\n");
+    printf("==========================================\n");
+
+    // Solicitar y validar el mes
+    if (!leerNumero(
+            "Mes (1-12) o 0 para cancelar: ",
+            "Mes invalido. Intente nuevamente.",
+            12,
+            &mes))
+    {
+        return;
+    }
+
+    // Solicitar y validar el anio
+    if (!leerNumero(
+            "Anio (1-9999) o 0 para cancelar: ",
+            "Anio invalido. Intente nuevamente.",
+            9999,
+            &anio))
+    {
+        return;
+    }
+
+    // Determinar las fechas del periodo
+    Fecha inicio = {1, mes, anio};
+
+    Fecha fin = {
+        diasDelMes(mes, anio),
+        mes,
+        anio
+    };
+
+    mostrarPeriodo(movimientos, cantidad, inicio, fin);
 }

@@ -104,7 +104,7 @@ int main(void)
                 break;
 
             case 4:
-                printf("\nReporte mensual.\n");
+                mostrarReporteMensual(movimientos, cantidad);
                 break;
 
             case 5:

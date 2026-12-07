@@ -27,7 +27,6 @@ void acumularMovimiento(
 
 void mostrarResumen(ResumenFinanciero resumen);
 
-// Calcular el resumen entre dos fechas
 ResumenFinanciero calcularResumenPeriodo(
     const Movimiento movimientos[],
     size_t cantidad,
@@ -35,8 +34,12 @@ ResumenFinanciero calcularResumenPeriodo(
     Fecha fin
 );
 
-// Generar el reporte de siete dias
 void mostrarReporteSemanal(
+    const Movimiento movimientos[],
+    size_t cantidad
+);
+
+void mostrarReporteMensual(
     const Movimiento movimientos[],
     size_t cantidad
 );
