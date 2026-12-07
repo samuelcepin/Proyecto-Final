@@ -11,15 +11,17 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
+#include <errno.h>
 #include "modelo.h"
 #include "movimientos.h"
 #include "database.h"
 
-// Prototipos de funciones
 void mostrarMenu(void);
-
-void mostrarHistorial(const Movimiento movimientos[],
-                      size_t cantidad);
+void mostrarMovimiento(const Movimiento *movimiento);
+void mostrarHistorial(const Movimiento movimientos[], size_t cantidad);
+void buscarMovimiento(const Movimiento movimientos[], size_t cantidad);
+void mostrarHistorialOrdenado(const Movimiento movimientos[], size_t cantidad);
 
 int main(void)
 {
@@ -33,11 +35,9 @@ int main(void)
 
     sqlite3 *db = NULL;
 
-    // Abrir la base de datos
     if (!abrirBaseDatos("finanzas.db", &db))
         return 1;
 
-    // Inicializar las tablas
     if (!inicializarBaseDatos(db))
     {
         cerrarBaseDatos(db);
@@ -46,11 +46,7 @@ int main(void)
 
     printf("\nBase de datos inicializada correctamente.\n");
 
-    // Recuperar los movimientos almacenados
-    if (!cargarMovimientos(db,
-                           movimientos,
-                           &cantidad,
-                           MAX_MOVIMIENTOS))
+    if (!cargarMovimientos(db, movimientos, &cantidad, MAX_MOVIMIENTOS))
     {
         cerrarBaseDatos(db);
         return 1;
@@ -61,31 +57,25 @@ int main(void)
     do
     {
         mostrarMenu();
-
         printf("Seleccione una opcion: ");
 
         if (fgets(entrada, sizeof(entrada), stdin) == NULL)
             break;
 
-        // Descartar entradas demasiado largas
         if (strchr(entrada, '\n') == NULL)
         {
-            while ((caracter = getchar()) != '\n' &&
-                   caracter != EOF)
+            while ((caracter = getchar()) != '\n' && caracter != EOF)
             {
             }
 
             printf("\nEntrada invalida.\n");
-
             opcion = -1;
             continue;
         }
 
-        // Validar la opcion introducida
         if (sscanf(entrada, " %1d %c", &opcion, &extra) != 1)
         {
             printf("\nEntrada invalida.\n");
-
             opcion = -1;
             continue;
         }
@@ -93,29 +83,19 @@ int main(void)
         switch (opcion)
         {
             case 1:
-
-                if (!registrarIngreso(db,
-                                      movimientos,
-                                      &cantidad,
-                                      MAX_MOVIMIENTOS))
+                if (!registrarIngreso(db, movimientos, &cantidad, MAX_MOVIMIENTOS))
                 {
                     printf("\nRegistro cancelado por fin de entrada.\n");
                     opcion = 0;
                 }
-
                 break;
 
             case 2:
-
-                if (!registrarGasto(db,
-                                    movimientos,
-                                    &cantidad,
-                                    MAX_MOVIMIENTOS))
+                if (!registrarGasto(db, movimientos, &cantidad, MAX_MOVIMIENTOS))
                 {
                     printf("\nRegistro cancelado por fin de entrada.\n");
                     opcion = 0;
                 }
-
                 break;
 
             case 3:
@@ -138,6 +118,14 @@ int main(void)
                 mostrarHistorial(movimientos, cantidad);
                 break;
 
+            case 8:
+                buscarMovimiento(movimientos, cantidad);
+                break;
+
+            case 9:
+                mostrarHistorialOrdenado(movimientos, cantidad);
+                break;
+
             case 0:
                 printf("\nGracias por utilizar el sistema.\n");
                 break;
@@ -148,13 +136,11 @@ int main(void)
 
     } while (opcion != 0);
 
-    // Cerrar la base de datos
     cerrarBaseDatos(db);
 
     return 0;
 }
 
-// Mostrar el menu principal
 void mostrarMenu(void)
 {
     printf("\n==========================================\n");
@@ -167,13 +153,38 @@ void mostrarMenu(void)
     printf("5. Estadisticas financieras\n");
     printf("6. Configurar limite mensual\n");
     printf("7. Consultar historial financiero\n");
+    printf("8. Buscar movimiento por ID\n");
+    printf("9. Ordenar movimientos por fecha\n");
     printf("0. Salir\n");
     printf("==========================================\n");
 }
 
-// Mostrar todos los movimientos registrados
-void mostrarHistorial(const Movimiento movimientos[],
-                      size_t cantidad)
+// Presentar un movimiento con el formato monetario corregido
+void mostrarMovimiento(const Movimiento *movimiento)
+{
+    printf("ID: %lld\n", movimiento->id);
+
+    printf("Tipo: %s\n",
+           movimiento->tipo == INGRESO ? "Ingreso" : "Gasto");
+
+    printf("Fecha: %02d/%02d/%04d\n",
+           movimiento->fecha.dia,
+           movimiento->fecha.mes,
+           movimiento->fecha.anio);
+
+    printf("Descripcion: %s\n", movimiento->descripcion);
+
+    printf("Categoria: %s\n", movimiento->categoria);
+
+    printf("Monto: RD$ %lld.%02lld\n",
+           movimiento->montoCentavos / 100,
+           movimiento->montoCentavos % 100);
+
+    printf("------------------------------------------\n");
+}
+
+// Mostrar el historial original
+void mostrarHistorial(const Movimiento movimientos[], size_t cantidad)
 {
     printf("\n==========================================\n");
     printf("          HISTORIAL FINANCIERO\n");
@@ -186,31 +197,134 @@ void mostrarHistorial(const Movimiento movimientos[],
     }
 
     for (size_t i = 0; i < cantidad; i++)
+        mostrarMovimiento(&movimientos[i]);
+
+    printf("Total de movimientos: %zu\n", cantidad);
+}
+
+// Busqueda secuencial por identificador
+void buscarMovimiento(const Movimiento movimientos[], size_t cantidad)
+{
+    char entrada[64];
+    char *salto;
+    char *fin;
+    int caracter;
+    long long id;
+
+    printf("\nBUSQUEDA DE MOVIMIENTOS\n");
+
+    if (cantidad == 0)
     {
-        printf("ID: %lld\n", movimientos[i].id);
-
-        printf("Tipo: %s\n",
-               movimientos[i].tipo == INGRESO ?
-               "Ingreso" : "Gasto");
-
-        printf("Fecha: %02d/%02d/%04d\n",
-               movimientos[i].fecha.dia,
-               movimientos[i].fecha.mes,
-               movimientos[i].fecha.anio);
-
-        printf("Descripcion: %s\n",
-               movimientos[i].descripcion);
-
-        printf("Categoria: %s\n",
-               movimientos[i].categoria);
-
-        // TODO: corregir el formato de los centavos
-        printf("Monto: RD$ %lld.%lld\n",
-               movimientos[i].montoCentavos / 100,
-               movimientos[i].montoCentavos % 100);
-
-        printf("------------------------------------------\n");
+        printf("No hay movimientos registrados.\n");
+        return;
     }
+
+    printf("Introduzca el ID: ");
+
+    if (fgets(entrada, sizeof(entrada), stdin) == NULL)
+        return;
+
+    salto = strchr(entrada, '\n');
+
+    if (salto == NULL)
+    {
+        while ((caracter = getchar()) != '\n' && caracter != EOF)
+        {
+        }
+
+        printf("ID invalido.\n");
+        return;
+    }
+
+    *salto = '\0';
+
+    if (salto > entrada && salto[-1] == '\r')
+        salto[-1] = '\0';
+
+    // Aceptar unicamente digitos
+    if (entrada[0] == '\0' ||
+        strspn(entrada, "0123456789") != strlen(entrada))
+    {
+        printf("ID invalido.\n");
+        return;
+    }
+
+    // Convertir el ID y controlar desbordamientos
+    errno = 0;
+    id = strtoll(entrada, &fin, 10);
+
+    if (errno == ERANGE || *fin != '\0' || id <= 0)
+    {
+        printf("ID invalido.\n");
+        return;
+    }
+
+    // Recorrer el arreglo hasta encontrar el movimiento
+    for (size_t i = 0; i < cantidad; i++)
+    {
+        if (movimientos[i].id == id)
+        {
+            printf("\nMOVIMIENTO ENCONTRADO\n");
+
+            mostrarMovimiento(&movimientos[i]);
+
+            return;
+        }
+    }
+
+    printf("No se encontro el movimiento con ID %lld.\n", id);
+}
+
+// Comparar fechas
+static int compararFechas(Fecha a, Fecha b)
+{
+    if (a.anio != b.anio)
+        return a.anio - b.anio;
+
+    if (a.mes != b.mes)
+        return a.mes - b.mes;
+
+    return a.dia - b.dia;
+}
+
+// Ordenamiento por insercion sobre los indices del arreglo
+void mostrarHistorialOrdenado(const Movimiento movimientos[],
+                               size_t cantidad)
+{
+    size_t indices[MAX_MOVIMIENTOS];
+
+    printf("\nHISTORIAL ORDENADO POR FECHA\n");
+
+    if (cantidad == 0)
+    {
+        printf("No hay movimientos registrados.\n");
+        return;
+    }
+
+    // Inicializar el arreglo de indices
+    for (size_t i = 0; i < cantidad; i++)
+        indices[i] = i;
+
+    // Aplicar el algoritmo de insercion
+    for (size_t i = 1; i < cantidad; i++)
+    {
+        size_t actual = indices[i];
+        size_t j = i;
+
+        while (j > 0 &&
+               compararFechas(movimientos[indices[j - 1]].fecha,
+                              movimientos[actual].fecha) > 0)
+        {
+            indices[j] = indices[j - 1];
+            j--;
+        }
+
+        indices[j] = actual;
+    }
+
+    // Mostrar los movimientos en orden cronologico
+    for (size_t i = 0; i < cantidad; i++)
+        mostrarMovimiento(&movimientos[indices[i]]);
 
     printf("Total de movimientos: %zu\n", cantidad);
 }
