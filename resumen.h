@@ -4,7 +4,6 @@
 #include <stddef.h>
 #include "modelo.h"
 
-// Estructura para almacenar los resultados financieros
 typedef struct
 {
     long long totalIngresos;
@@ -16,7 +15,6 @@ typedef struct
 
 } ResumenFinanciero;
 
-// Prototipos de funciones
 ResumenFinanciero calcularResumen(
     const Movimiento movimientos[],
     size_t cantidad
@@ -28,5 +26,19 @@ void acumularMovimiento(
 );
 
 void mostrarResumen(ResumenFinanciero resumen);
+
+// Calcular el resumen entre dos fechas
+ResumenFinanciero calcularResumenPeriodo(
+    const Movimiento movimientos[],
+    size_t cantidad,
+    Fecha inicio,
+    Fecha fin
+);
+
+// Generar el reporte de siete dias
+void mostrarReporteSemanal(
+    const Movimiento movimientos[],
+    size_t cantidad
+);
 
 #endif

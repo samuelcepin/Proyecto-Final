@@ -100,7 +100,7 @@ int main(void)
                 break;
 
             case 3:
-                printf("\nReporte semanal.\n");
+                mostrarReporteSemanal(movimientos, cantidad);
                 break;
 
             case 4:
@@ -320,4 +320,3 @@ void mostrarHistorialOrdenado(const Movimiento movimientos[],
 
     printf("Total de movimientos: %zu\n", cantidad);
 }
-
