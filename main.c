@@ -17,6 +17,7 @@
 #include "movimientos.h"
 #include "database.h"
 #include "resumen.h"
+#include "limites.h"
 
 void mostrarMenu(void);
 void mostrarMovimiento(const Movimiento *movimiento);
@@ -39,7 +40,8 @@ int main(void)
     if (!abrirBaseDatos("finanzas.db", &db))
         return 1;
 
-    if (!inicializarBaseDatos(db))
+    if (!inicializarBaseDatos(db) ||
+        !inicializarLimites(db))
     {
         cerrarBaseDatos(db);
         return 1;
@@ -47,7 +49,11 @@ int main(void)
 
     printf("\nBase de datos inicializada correctamente.\n");
 
-    if (!cargarMovimientos(db, movimientos, &cantidad, MAX_MOVIMIENTOS))
+    if (!cargarMovimientos(
+            db,
+            movimientos,
+            &cantidad,
+            MAX_MOVIMIENTOS))
     {
         cerrarBaseDatos(db);
         return 1;
@@ -58,6 +64,7 @@ int main(void)
     do
     {
         mostrarMenu();
+
         printf("Seleccione una opcion: ");
 
         if (fgets(entrada, sizeof(entrada), stdin) == NULL)
@@ -65,11 +72,13 @@ int main(void)
 
         if (strchr(entrada, '\n') == NULL)
         {
-            while ((caracter = getchar()) != '\n' && caracter != EOF)
+            while ((caracter = getchar()) != '\n' &&
+                   caracter != EOF)
             {
             }
 
             printf("\nEntrada invalida.\n");
+
             opcion = -1;
             continue;
         }
@@ -77,6 +86,7 @@ int main(void)
         if (sscanf(entrada, " %1d %c", &opcion, &extra) != 1)
         {
             printf("\nEntrada invalida.\n");
+
             opcion = -1;
             continue;
         }
@@ -84,20 +94,44 @@ int main(void)
         switch (opcion)
         {
             case 1:
-                if (!registrarIngreso(db, movimientos, &cantidad, MAX_MOVIMIENTOS))
+                if (!registrarIngreso(
+                        db,
+                        movimientos,
+                        &cantidad,
+                        MAX_MOVIMIENTOS))
                 {
                     printf("\nRegistro cancelado por fin de entrada.\n");
                     opcion = 0;
                 }
+
                 break;
 
             case 2:
-                if (!registrarGasto(db, movimientos, &cantidad, MAX_MOVIMIENTOS))
+            {
+                size_t cantidadAnterior = cantidad;
+
+                if (!registrarGasto(
+                        db,
+                        movimientos,
+                        &cantidad,
+                        MAX_MOVIMIENTOS))
                 {
                     printf("\nRegistro cancelado por fin de entrada.\n");
                     opcion = 0;
                 }
+                else if (cantidad > cantidadAnterior)
+                {
+                    // Comprobar el limite despues de guardar el gasto
+                    comprobarLimiteMensual(
+                        db,
+                        movimientos,
+                        cantidad,
+                        movimientos[cantidad - 1].fecha
+                    );
+                }
+
                 break;
+            }
 
             case 3:
                 mostrarReporteSemanal(movimientos, cantidad);
@@ -109,12 +143,25 @@ int main(void)
 
             case 5:
                 mostrarResumen(calcularResumen(movimientos, cantidad));
+
                 mostrarCategorias(movimientos, cantidad);
-                mostrarDiaMayorGasto(movimientos, cantidad, NULL, NULL);
+
+                mostrarDiaMayorGasto(
+                    movimientos,
+                    cantidad,
+                    NULL,
+                    NULL
+                );
+
                 break;
 
             case 6:
-                printf("\nConfiguracion del limite mensual.\n");
+                configurarLimiteMensual(
+                    db,
+                    movimientos,
+                    cantidad
+                );
+
                 break;
 
             case 7:
@@ -144,6 +191,7 @@ int main(void)
     return 0;
 }
 
+// Mostrar el menu principal
 void mostrarMenu(void)
 {
     printf("\n==========================================\n");
@@ -186,7 +234,9 @@ void mostrarMovimiento(const Movimiento *movimiento)
 }
 
 // Mostrar el historial original
-void mostrarHistorial(const Movimiento movimientos[], size_t cantidad)
+void mostrarHistorial(
+    const Movimiento movimientos[],
+    size_t cantidad)
 {
     printf("\n==========================================\n");
     printf("          HISTORIAL FINANCIERO\n");
@@ -205,7 +255,9 @@ void mostrarHistorial(const Movimiento movimientos[], size_t cantidad)
 }
 
 // Busqueda secuencial por identificador
-void buscarMovimiento(const Movimiento movimientos[], size_t cantidad)
+void buscarMovimiento(
+    const Movimiento movimientos[],
+    size_t cantidad)
 {
     char entrada[64];
     char *salto;
@@ -230,7 +282,8 @@ void buscarMovimiento(const Movimiento movimientos[], size_t cantidad)
 
     if (salto == NULL)
     {
-        while ((caracter = getchar()) != '\n' && caracter != EOF)
+        while ((caracter = getchar()) != '\n' &&
+               caracter != EOF)
         {
         }
 
@@ -264,7 +317,9 @@ void buscarMovimiento(const Movimiento movimientos[], size_t cantidad)
         if (movimientos[i].id == id)
         {
             printf("\nMOVIMIENTO ENCONTRADO\n");
+
             mostrarMovimiento(&movimientos[i]);
+
             return;
         }
     }
@@ -285,8 +340,9 @@ static int compararFechas(Fecha a, Fecha b)
 }
 
 // Ordenamiento por insercion
-void mostrarHistorialOrdenado(const Movimiento movimientos[],
-                               size_t cantidad)
+void mostrarHistorialOrdenado(
+    const Movimiento movimientos[],
+    size_t cantidad)
 {
     size_t indices[MAX_MOVIMIENTOS];
 
@@ -307,8 +363,9 @@ void mostrarHistorialOrdenado(const Movimiento movimientos[],
         size_t j = i;
 
         while (j > 0 &&
-               compararFechas(movimientos[indices[j - 1]].fecha,
-                              movimientos[actual].fecha) > 0)
+               compararFechas(
+                   movimientos[indices[j - 1]].fecha,
+                   movimientos[actual].fecha) > 0)
         {
             indices[j] = indices[j - 1];
             j--;

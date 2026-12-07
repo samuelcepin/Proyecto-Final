@@ -5,6 +5,7 @@ import tempfile
 from pathlib import Path
 from contextlib import closing
 
+
 RAIZ = Path(__file__).resolve().parent.parent
 BUILD = RAIZ / "build"
 SQLITE = RAIZ / "sqlite"
@@ -13,6 +14,7 @@ PROGRAMA = BUILD / "finanzas.exe"
 PRUEBA_MODELO = BUILD / "prueba_modelo.exe"
 PRUEBA_VALIDACIONES = BUILD / "prueba_validaciones.exe"
 SQLITE_OBJ = BUILD / "sqlite3.o"
+
 
 def compilar_sqlite():
 
@@ -39,6 +41,7 @@ def compilar_sqlite():
         cwd=RAIZ, check=True, timeout=180
     )
 
+
 def compilar(archivo, ejecutable, *archivos_adicionales):
 
     subprocess.run(
@@ -47,6 +50,7 @@ def compilar(archivo, ejecutable, *archivos_adicionales):
          "-o", str(ejecutable)],
         cwd=RAIZ, check=True, timeout=60
     )
+
 
 def ejecutar(entradas, directorio=None):
 
@@ -66,6 +70,7 @@ def ejecutar(entradas, directorio=None):
 
     return resultado.stdout
 
+
 def leerMovimientos(directorio):
 
     ruta = Path(directorio) / "finanzas.db"
@@ -76,11 +81,29 @@ def leerMovimientos(directorio):
             "FROM movimientos ORDER BY id"
         ).fetchall()
 
+
+def leerLimites(directorio):
+
+    ruta = Path(directorio) / "finanzas.db"
+
+    with closing(sqlite3.connect(ruta)) as conexion:
+        return conexion.execute(
+            "SELECT mes, anio, limite_centavos "
+            "FROM limites_mensuales ORDER BY anio, mes"
+        ).fetchall()
+
+
 def ingreso(fecha, descripcion, monto):
     return f"1\n{fecha}\n{descripcion}\n{monto}\n"
 
+
 def gasto(fecha, descripcion, categoria, monto):
     return f"2\n{fecha}\n{descripcion}\n{categoria}\n{monto}\n"
+
+
+def limite(mes, anio, monto):
+    return f"6\n{mes}\n{anio}\n{monto}\n"
+
 
 class PruebasFinancieras(unittest.TestCase):
 
@@ -99,6 +122,7 @@ class PruebasFinancieras(unittest.TestCase):
             RAIZ / "database.c",
             RAIZ / "resumen.c",
             RAIZ / "dias.c",
+            RAIZ / "limites.c",
             SQLITE_OBJ
         )
 
@@ -118,9 +142,7 @@ class PruebasFinancieras(unittest.TestCase):
         for mensaje in mensajes:
             self.assertIn(mensaje, salida)
 
-    # ==========================================
     # PRUEBAS DEL MENU PRINCIPAL
-    # ==========================================
 
     def test_menu_principal(self):
 
@@ -131,10 +153,13 @@ class PruebasFinancieras(unittest.TestCase):
 
     def test_opciones_validas(self):
 
-        self.assertIn(
-            "Configuracion del limite mensual.",
-            ejecutar("6\n0\n")
-        )
+        salida = ejecutar("6\n0\n0\n")
+
+        self.comprobar_mensajes(salida, [
+            "CONFIGURACION DEL LIMITE MENSUAL",
+            "Configuracion cancelada.",
+            "Gracias por utilizar el sistema."
+        ])
 
     def test_opciones_invalidas(self):
 
@@ -149,7 +174,6 @@ class PruebasFinancieras(unittest.TestCase):
 
         for entrada in ["abc", "12", "1x", "-1", "", "9" * 40]:
             with self.subTest(entrada=entrada):
-
                 salida = ejecutar(entrada + "\n0\n")
 
                 self.comprobar_mensajes(salida, [
@@ -171,9 +195,7 @@ class PruebasFinancieras(unittest.TestCase):
             ejecutar("")
         )
 
-    # ==========================================
     # PRUEBAS DE ESTRUCTURAS Y VALIDACIONES
-    # ==========================================
 
     def test_estructuras_de_datos(self):
 
@@ -207,9 +229,7 @@ class PruebasFinancieras(unittest.TestCase):
             resultado.stdout
         )
 
-    # ==========================================
     # PRUEBAS DE INGRESOS
-    # ==========================================
 
     def test_registrar_ingreso(self):
 
@@ -239,7 +259,6 @@ class PruebasFinancieras(unittest.TestCase):
         self.assertEqual(salida.count("Fecha invalida"), 2)
         self.assertEqual(salida.count("Descripcion invalida"), 3)
         self.assertEqual(salida.count("Monto invalido"), 3)
-
         self.assertEqual(
             salida.count("Ingreso registrado correctamente."), 1
         )
@@ -280,9 +299,7 @@ class PruebasFinancieras(unittest.TestCase):
             "Registro cancelado por fin de entrada.", salida
         )
 
-    # ==========================================
     # PRUEBAS DE GASTOS
-    # ==========================================
 
     def test_registrar_gasto(self):
 
@@ -317,7 +334,6 @@ class PruebasFinancieras(unittest.TestCase):
         self.assertEqual(salida.count("Descripcion invalida"), 1)
         self.assertEqual(salida.count("Categoria invalida"), 4)
         self.assertEqual(salida.count("Monto invalido"), 3)
-
         self.assertEqual(
             salida.count("Gasto registrado correctamente."), 1
         )
@@ -383,9 +399,7 @@ class PruebasFinancieras(unittest.TestCase):
             "Movimientos registrados: 3\n"
         ])
 
-    # ==========================================
     # PRUEBAS DE SQLITE
-    # ==========================================
 
     def test_creacion_base_datos(self):
 
@@ -456,8 +470,7 @@ class PruebasFinancieras(unittest.TestCase):
             self.assertNotEqual(resultado.returncode, 0)
 
             self.assertIn(
-                "Error al abrir la base de datos",
-                resultado.stderr
+                "Error al abrir la base de datos", resultado.stderr
             )
 
             self.assertNotIn(
@@ -465,9 +478,7 @@ class PruebasFinancieras(unittest.TestCase):
                 resultado.stdout
             )
 
-    # ==========================================
     # PRUEBAS DE ALMACENAMIENTO PERMANENTE
-    # ==========================================
 
     def test_guardar_ingreso_sqlite(self):
 
@@ -634,9 +645,7 @@ class PruebasFinancieras(unittest.TestCase):
 
             self.assertEqual(len(leerMovimientos(temporal)), 1000)
 
-    # ==========================================
     # PRUEBAS DEL HISTORIAL
-    # ==========================================
 
     def test_historial_vacio(self):
 
@@ -683,9 +692,7 @@ class PruebasFinancieras(unittest.TestCase):
                 "Monto: RD$ 500.05\n"
             ])
 
-    # ==========================================
     # PRUEBAS DE BUSQUEDA
-    # ==========================================
 
     def test_busqueda_id_existente(self):
 
@@ -731,9 +738,7 @@ class PruebasFinancieras(unittest.TestCase):
                     "Gracias por utilizar el sistema."
                 ])
 
-    # ==========================================
     # PRUEBAS DE ORDENAMIENTO
-    # ==========================================
 
     def test_ordenamiento_cronologico(self):
 
@@ -777,9 +782,7 @@ class PruebasFinancieras(unittest.TestCase):
             self.assertEqual(ids, ["ID: 1", "ID: 2"])
             self.assertEqual(leerMovimientos(temporal), antes)
 
-    # ==========================================
     # PRUEBAS DEL RESUMEN FINANCIERO
-    # ==========================================
 
     def comprobar_resumen(self, salida, ingresos, gastos, balance,
                           cantidad_ingresos, cantidad_gastos, estado,
@@ -887,9 +890,7 @@ class PruebasFinancieras(unittest.TestCase):
             2, 0, "Superavit"
         )
 
-    # ==========================================
     # PRUEBAS DEL REPORTE SEMANAL
-    # ==========================================
 
     def test_reporte_semanal_limites(self):
 
@@ -991,9 +992,7 @@ class PruebasFinancieras(unittest.TestCase):
 
             self.assertEqual(leerMovimientos(temporal), antes)
 
-    # ==========================================
     # PRUEBAS DEL REPORTE MENSUAL
-    # ==========================================
 
     def test_reporte_mensual_limites(self):
 
@@ -1016,12 +1015,9 @@ class PruebasFinancieras(unittest.TestCase):
     def test_reporte_mensual_duracion(self):
 
         casos = [
-            (2, 2024, 29),
-            (2, 2026, 28),
-            (2, 1900, 28),
-            (2, 2000, 29),
-            (4, 2026, 30),
-            (12, 2026, 31),
+            (2, 2024, 29), (2, 2026, 28),
+            (2, 1900, 28), (2, 2000, 29),
+            (4, 2026, 30), (12, 2026, 31),
             (12, 9999, 31)
         ]
 
@@ -1099,7 +1095,6 @@ class PruebasFinancieras(unittest.TestCase):
             )
 
             antes = leerMovimientos(temporal)
-
             salida = ejecutar("4\n12\n2026\n0\n", temporal)
 
             self.assertIn("Movimientos recuperados: 2\n", salida)
@@ -1128,9 +1123,7 @@ class PruebasFinancieras(unittest.TestCase):
             1, 1, "Superavit", "REPORTE MENSUAL"
         )
 
-    # ==========================================
     # PRUEBAS DE GASTOS POR CATEGORIA
-    # ==========================================
 
     def test_categorias_sin_gastos(self):
 
@@ -1143,7 +1136,6 @@ class PruebasFinancieras(unittest.TestCase):
             with self.subTest(entrada=entrada):
 
                 salida = ejecutar(entrada)
-
                 categorias = salida.split("GASTOS POR CATEGORIA", 1)[1]
 
                 self.assertIn("No hay gastos para analizar.", categorias)
@@ -1232,8 +1224,7 @@ class PruebasFinancieras(unittest.TestCase):
         )
 
         self.assertNotIn(
-            "Categoria de mayor gasto: servicios\n",
-            categorias
+            "Categoria de mayor gasto: servicios\n", categorias
         )
 
     def test_categorias_reporte_semanal(self):
@@ -1291,7 +1282,6 @@ class PruebasFinancieras(unittest.TestCase):
             )
 
             antes = leerMovimientos(temporal)
-
             salida = ejecutar("5\n0\n", temporal)
 
             categorias = salida.split("GASTOS POR CATEGORIA", 1)[1]
@@ -1309,9 +1299,7 @@ class PruebasFinancieras(unittest.TestCase):
                 ["Transporte", "TRANSPORTE"]
             )
 
-    # ==========================================
     # PRUEBAS DEL DIA DE MAYOR GASTO
-    # ==========================================
 
     def test_dia_mayor_gasto_vacio(self):
 
@@ -1324,12 +1312,10 @@ class PruebasFinancieras(unittest.TestCase):
             with self.subTest(entrada=entrada):
 
                 salida = ejecutar(entrada)
-
                 dias = salida.split("GASTOS POR DIA", 1)[1]
 
                 self.assertIn(
-                    "No hay gastos para analizar por dia.",
-                    dias
+                    "No hay gastos para analizar por dia.", dias
                 )
 
                 self.assertNotIn("Dia de mayor gasto:", dias)
@@ -1354,9 +1340,7 @@ class PruebasFinancieras(unittest.TestCase):
             "Cantidad de gastos del dia: 2\n"
         ])
 
-        self.assertEqual(
-            dias.count("Dia de mayor gasto:"), 1
-        )
+        self.assertEqual(dias.count("Dia de mayor gasto:"), 1)
 
     def test_dias_separacion_fechas(self):
 
@@ -1376,9 +1360,7 @@ class PruebasFinancieras(unittest.TestCase):
             "Cantidad de gastos del dia: 1\n"
         ])
 
-        self.assertEqual(
-            dias.count("Dia de mayor gasto:"), 1
-        )
+        self.assertEqual(dias.count("Dia de mayor gasto:"), 1)
 
     def test_dias_empate(self):
 
@@ -1392,9 +1374,7 @@ class PruebasFinancieras(unittest.TestCase):
 
         dias = salida.split("GASTOS POR DIA", 1)[1]
 
-        self.assertEqual(
-            dias.count("Dia de mayor gasto:"), 2
-        )
+        self.assertEqual(dias.count("Dia de mayor gasto:"), 2)
 
         self.comprobar_mensajes(dias, [
             "Dia de mayor gasto: 01/12/2026\n",
@@ -1402,13 +1382,10 @@ class PruebasFinancieras(unittest.TestCase):
         ])
 
         self.assertEqual(
-            dias.count("Gasto acumulado del dia: RD$ 300.00\n"),
-            2
+            dias.count("Gasto acumulado del dia: RD$ 300.00\n"), 2
         )
 
-        self.assertNotIn(
-            "Dia de mayor gasto: 03/12/2026\n", dias
-        )
+        self.assertNotIn("Dia de mayor gasto: 03/12/2026\n", dias)
 
     def test_dias_reporte_semanal(self):
 
@@ -1430,10 +1407,7 @@ class PruebasFinancieras(unittest.TestCase):
             "Cantidad de gastos del dia: 2\n"
         ])
 
-        self.assertEqual(
-            dias.count("Dia de mayor gasto:"), 1
-        )
-
+        self.assertEqual(dias.count("Dia de mayor gasto:"), 1)
         self.assertNotIn("Dia de mayor gasto: 06/12/2026", dias)
         self.assertNotIn("Dia de mayor gasto: 14/12/2026", dias)
 
@@ -1457,10 +1431,7 @@ class PruebasFinancieras(unittest.TestCase):
             "Cantidad de gastos del dia: 2\n"
         ])
 
-        self.assertEqual(
-            dias.count("Dia de mayor gasto:"), 1
-        )
-
+        self.assertEqual(dias.count("Dia de mayor gasto:"), 1)
         self.assertNotIn("Dia de mayor gasto: 30/11/2026", dias)
         self.assertNotIn("Dia de mayor gasto: 01/01/2027", dias)
 
@@ -1472,12 +1443,10 @@ class PruebasFinancieras(unittest.TestCase):
                 gasto("05/12/2026", "Compra A", "Alimentacion", "0.10")
                 + gasto("05/12/2026", "Compra B", "Transporte", "0.20")
                 + gasto("06/12/2026", "Compra C", "Servicios", "0.15")
-                + "0\n",
-                temporal
+                + "0\n", temporal
             )
 
             antes = leerMovimientos(temporal)
-
             salida = ejecutar("5\n0\n", temporal)
 
             dias = salida.split("GASTOS POR DIA", 1)[1]
@@ -1490,6 +1459,273 @@ class PruebasFinancieras(unittest.TestCase):
             ])
 
             self.assertEqual(leerMovimientos(temporal), antes)
+
+    # ==========================================
+    # PRUEBAS DE LIMITES MENSUALES
+    # ==========================================
+
+    def test_creacion_tabla_limites(self):
+
+        with tempfile.TemporaryDirectory() as temporal:
+
+            ejecutar("0\n", temporal)
+
+            with closing(
+                sqlite3.connect(Path(temporal) / "finanzas.db")
+            ) as conexion:
+
+                columnas = conexion.execute(
+                    "PRAGMA table_info(limites_mensuales)"
+                ).fetchall()
+
+                self.assertEqual(
+                    [columna[1] for columna in columnas],
+                    ["mes", "anio", "limite_centavos"]
+                )
+
+                self.assertEqual(columnas[0][5], 1)
+                self.assertEqual(columnas[1][5], 2)
+
+            self.assertEqual(leerLimites(temporal), [])
+
+    def test_gastos_dentro_del_limite(self):
+
+        salida = ejecutar(
+            limite(12, 2026, "1000")
+            + gasto("05/12/2026", "Compra", "Alimentacion", "600.05")
+            + "0\n"
+        )
+
+        control = salida.rsplit("CONTROL DEL LIMITE MENSUAL", 1)[1]
+
+        self.comprobar_mensajes(control, [
+            "Limite mensual: RD$ 1000.00\n",
+            "Gastos acumulados: RD$ 600.05\n",
+            "Presupuesto disponible: RD$ 399.95\n",
+            "Gastos dentro del limite mensual."
+        ])
+
+        self.assertNotIn("ALERTA:", salida)
+
+    def test_limite_mensual_alcanzado(self):
+
+        salida = ejecutar(
+            limite(12, 2026, "1000")
+            + gasto("05/12/2026", "Compra", "Alimentacion", "500.05")
+            + gasto("06/12/2026", "Factura", "Servicios", "499.95")
+            + "0\n"
+        )
+
+        control = salida.rsplit("CONTROL DEL LIMITE MENSUAL", 1)[1]
+
+        self.comprobar_mensajes(control, [
+            "Gastos acumulados: RD$ 1000.00\n",
+            "Limite mensual alcanzado."
+        ])
+
+        self.assertNotIn("ALERTA:", salida)
+
+    def test_limite_mensual_superado(self):
+
+        with tempfile.TemporaryDirectory() as temporal:
+
+            salida = ejecutar(
+                limite(12, 2026, "1000")
+                + gasto("05/12/2026", "Compra", "Alimentacion", "1000")
+                + gasto("06/12/2026", "Extra", "Transporte", "0.01")
+                + "0\n", temporal
+            )
+
+            control = salida.rsplit("CONTROL DEL LIMITE MENSUAL", 1)[1]
+
+            self.comprobar_mensajes(control, [
+                "Gastos acumulados: RD$ 1000.01\n",
+                "ALERTA: Limite mensual superado.",
+                "Exceso del limite: RD$ 0.01\n"
+            ])
+
+            self.assertEqual(len(leerMovimientos(temporal)), 2)
+
+    def test_gasto_sin_limite_configurado(self):
+
+        salida = ejecutar(
+            gasto("05/12/2026", "Compra", "Alimentacion", "1000")
+            + "0\n"
+        )
+
+        self.assertIn("Gasto registrado correctamente.", salida)
+        self.assertNotIn("CONTROL DEL LIMITE MENSUAL", salida)
+        self.assertNotIn("ALERTA:", salida)
+
+    def test_limites_separacion_periodos(self):
+
+        salida = ejecutar(
+            limite(12, 2026, "1000")
+            + limite(11, 2026, "5000")
+            + limite(12, 2025, "9000")
+            + gasto("05/11/2026", "Compra A", "Servicios", "4000")
+            + gasto("05/12/2025", "Compra B", "Servicios", "8000")
+            + ingreso("01/12/2026", "Salario", "25000")
+            + gasto("05/12/2026", "Compra C", "Alimentacion", "300")
+            + "0\n"
+        )
+
+        control = salida.rsplit("CONTROL DEL LIMITE MENSUAL", 1)[1]
+
+        self.comprobar_mensajes(control, [
+            "(12/2026)",
+            "Limite mensual: RD$ 1000.00\n",
+            "Gastos acumulados: RD$ 300.00\n",
+            "Presupuesto disponible: RD$ 700.00\n"
+        ])
+
+        self.assertNotIn("ALERTA:", salida)
+
+    def test_limite_persistencia_y_actualizacion(self):
+
+        with tempfile.TemporaryDirectory() as temporal:
+
+            ejecutar(
+                limite(12, 2026, "1000.05")
+                + limite(1, 2027, "2000")
+                + "0\n", temporal
+            )
+
+            self.assertEqual(
+                leerLimites(temporal),
+                [(12, 2026, 100005), (1, 2027, 200000)]
+            )
+
+            salida = ejecutar(
+                limite(12, 2026, "1500.50") + "0\n",
+                temporal
+            )
+
+            self.assertIn("Limite actual: RD$ 1000.05\n", salida)
+            self.assertIn("Limite mensual guardado correctamente.", salida)
+
+            self.assertEqual(
+                leerLimites(temporal),
+                [(12, 2026, 150050), (1, 2027, 200000)]
+            )
+
+            salida = ejecutar(
+                gasto("15/12/2026", "Compra", "Alimentacion", "1600")
+                + "0\n", temporal
+            )
+
+            self.comprobar_mensajes(salida, [
+                "ALERTA: Limite mensual superado.",
+                "Exceso del limite: RD$ 99.50\n"
+            ])
+
+    def test_limite_datos_invalidos(self):
+
+        with tempfile.TemporaryDirectory() as temporal:
+
+            salida = ejecutar(
+                "6\n13\nabc\n12\n10000\n-1\n2026\n"
+                "-100\n0.00\n12.345\n"
+                + "9" * 80
+                + "\n1500,75\n0\n",
+                temporal
+            )
+
+            self.assertEqual(salida.count("Mes invalido"), 2)
+            self.assertEqual(salida.count("Anio invalido"), 2)
+            self.assertEqual(salida.count("Limite invalido"), 4)
+
+            self.assertIn(
+                "Limite mensual guardado correctamente.", salida
+            )
+
+            self.assertEqual(
+                leerLimites(temporal),
+                [(12, 2026, 150075)]
+            )
+
+    def test_limite_cancelacion(self):
+
+        with tempfile.TemporaryDirectory() as temporal:
+
+            ejecutar(
+                limite(12, 2026, "1000") + "0\n",
+                temporal
+            )
+
+            antes = leerLimites(temporal)
+
+            for entrada in [
+                "6\n0\n0\n",
+                "6\n12\n0\n0\n",
+                "6\n12\n2026\n0\n0\n",
+                "6\n12\n2026\n"
+            ]:
+                with self.subTest(entrada=entrada):
+
+                    salida = ejecutar(entrada, temporal)
+
+                    self.assertIn("Configuracion cancelada.", salida)
+
+                    self.assertNotIn(
+                        "Limite mensual guardado correctamente.", salida
+                    )
+
+                    self.assertEqual(leerLimites(temporal), antes)
+
+    def test_limite_con_gastos_existentes(self):
+
+        salida = ejecutar(
+            gasto("01/12/2026", "Compra", "Alimentacion", "1500")
+            + limite(12, 2026, "1000")
+            + "0\n"
+        )
+
+        self.comprobar_mensajes(salida, [
+            "Limite mensual guardado correctamente.",
+            "Gastos acumulados: RD$ 1500.00\n",
+            "ALERTA: Limite mensual superado.",
+            "Exceso del limite: RD$ 500.00\n"
+        ])
+
+    def test_limite_sin_alerta_por_registro_fallido(self):
+
+        with tempfile.TemporaryDirectory() as temporal:
+
+            ejecutar(
+                limite(12, 2026, "1000") + "0\n",
+                temporal
+            )
+
+            with closing(
+                sqlite3.connect(Path(temporal) / "finanzas.db")
+            ) as conexion:
+
+                conexion.execute(
+                    "CREATE TRIGGER rechazar_gasto "
+                    "BEFORE INSERT ON movimientos "
+                    "WHEN NEW.tipo = 2 BEGIN "
+                    "SELECT RAISE(ABORT, 'Fallo de prueba'); END;"
+                )
+
+                conexion.commit()
+
+            salida = ejecutar(
+                gasto("05/12/2026", "Compra", "Alimentacion", "2000")
+                + "0\n",
+                temporal
+            )
+
+            self.assertIn("No se pudo guardar el movimiento.", salida)
+            self.assertNotIn("CONTROL DEL LIMITE MENSUAL", salida)
+            self.assertNotIn("ALERTA:", salida)
+            self.assertEqual(leerMovimientos(temporal), [])
+
+            self.assertEqual(
+                leerLimites(temporal),
+                [(12, 2026, 100000)]
+            )
+
 
 if __name__ == "__main__":
 
