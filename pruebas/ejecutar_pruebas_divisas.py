@@ -39,14 +39,14 @@ def compilar_version(ejecutable, url=None):
         comando.append(f'-DURL_DIVISAS="{url}"')
 
     comando.extend([
-        str(RAIZ / "main.c"),
-        str(RAIZ / "movimientos.c"),
-        str(RAIZ / "validaciones.c"),
-        str(RAIZ / "database.c"),
-        str(RAIZ / "resumen.c"),
-        str(RAIZ / "dias.c"),
-        str(RAIZ / "limites.c"),
-        str(RAIZ / "divisas.c"),
+        str(RAIZ / "src" / "main.c"),
+        str(RAIZ / "src" / "movimientos.c"),
+        str(RAIZ / "src" / "validaciones.c"),
+        str(RAIZ / "src" / "database.c"),
+        str(RAIZ / "src" / "resumen.c"),
+        str(RAIZ / "src" / "dias.c"),
+        str(RAIZ / "src" / "limites.c"),
+        str(RAIZ / "src" / "divisas.c"),
         str(SQLITE_OBJ),
         "-lcurl",
         "-o",

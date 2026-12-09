@@ -1,7 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <assert.h>
-#include "../modelo.h"
+#include "../src/modelo.h"
 
 int main(void)
 {

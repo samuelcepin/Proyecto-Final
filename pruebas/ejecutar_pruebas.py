@@ -115,14 +115,14 @@ class PruebasFinancieras(unittest.TestCase):
         compilar_sqlite()
 
         compilar(
-            RAIZ / "main.c",
+            RAIZ / "src" / "main.c",
             PROGRAMA,
-            RAIZ / "movimientos.c",
-            RAIZ / "validaciones.c",
-            RAIZ / "database.c",
-            RAIZ / "resumen.c",
-            RAIZ / "dias.c",
-            RAIZ / "limites.c",
+            RAIZ / "src" / "movimientos.c",
+            RAIZ / "src" / "validaciones.c",
+            RAIZ / "src" / "database.c",
+            RAIZ / "src" / "resumen.c",
+            RAIZ / "src" / "dias.c",
+            RAIZ / "src" / "limites.c",
             SQLITE_OBJ
         )
 
@@ -134,7 +134,7 @@ class PruebasFinancieras(unittest.TestCase):
         compilar(
             RAIZ / "pruebas" / "test_validaciones.c",
             PRUEBA_VALIDACIONES,
-            RAIZ / "validaciones.c"
+            RAIZ / "src" / "validaciones.c"
         )
 
     def comprobar_mensajes(self, salida, mensajes):

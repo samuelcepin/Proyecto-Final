@@ -1,6 +1,6 @@
 #include <stdio.h>
 #include <assert.h>
-#include "../validaciones.h"
+#include "../src/validaciones.h"
 
 int main(void)
 {
